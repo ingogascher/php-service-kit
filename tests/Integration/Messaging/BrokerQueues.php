@@ -36,6 +36,14 @@ final class BrokerQueues
         ]);
     }
 
+    /** Puts a filler message straight into the queue (default exchange), whatever it holds. */
+    public function putFiller(string $queue): void
+    {
+        $exchange = new AMQPExchange($this->channel());
+        $exchange->setName('');
+        $exchange->publish('filler', $queue);
+    }
+
     /** How many messages wait in the queue, ready to be delivered (passive declare). */
     public function ready(string $queue): int
     {

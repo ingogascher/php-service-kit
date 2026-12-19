@@ -100,12 +100,9 @@ final readonly class BrokerManagement
             /** @var array{policy?: string} $info */
             $info = $this->call('GET', '/api/queues/%2F/' . rawurlencode($queue));
             if (($info['policy'] ?? '') === self::POLICY) {
-                $this->call('POST', '/api/exchanges/%2F/amq.default/publish', [
-                    'properties' => [],
-                    'routing_key' => $queue,
-                    'payload' => 'filler',
-                    'payload_encoding' => 'string',
-                ]);
+                $filler = new BrokerQueues($this->settings);
+                $filler->putFiller($queue);
+                $filler->close();
 
                 return;
             }
