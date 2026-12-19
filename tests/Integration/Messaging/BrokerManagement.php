@@ -12,7 +12,8 @@ final readonly class BrokerManagement
     private const int PORT = 15672;
     private const string MANAGED_TAG = 'event-registry';
     private const string POLICY = 'kit-test-full';
-    private const int POLICY_TIMEOUT_SECONDS = 10;
+    private const int WAIT_SECONDS = 10;
+    private const int POLL_MICROSECONDS = 100_000;
 
     public function __construct(private BrokerSettings $settings)
     {
@@ -51,16 +52,26 @@ final readonly class BrokerManagement
         return $lines;
     }
 
-    /** Closes every connection of the user, as a broken network would. */
+    /**
+     * Closes every connection of the user, as a broken network would. The HTTP API lists a new connection only after
+     * a moment: it waits until it lists one.
+     */
     public function closeConnectionsOf(string $user): void
     {
-        /** @var list<array{name: string, user: string}> $connections */
-        $connections = $this->call('GET', '/api/connections?columns=name,user');
-        foreach ($connections as $connection) {
-            if ($connection['user'] === $user) {
-                $this->call('DELETE', '/api/connections/' . rawurlencode($connection['name']));
+        $until = microtime(true) + self::WAIT_SECONDS;
+        do {
+            /** @var list<array{name: string, user: string}> $connections */
+            $connections = $this->call('GET', '/api/connections?columns=name,user');
+            $ofUser = array_filter($connections, static fn (array $connection): bool => $connection['user'] === $user);
+            foreach ($ofUser as $connection) {
+                $this->call('DELETE', '/api/connections/' . rawurlencode($connection['name']), null, [404]);
             }
-        }
+            if ($ofUser !== []) {
+                return;
+            }
+            usleep(self::POLL_MICROSECONDS);
+        } while (microtime(true) < $until);
+        throw new RuntimeException("no connection of $user to close");
     }
 
     /** Gives kit-test a wrong password (its next connections fail) or, with null, its own again. */
@@ -72,7 +83,10 @@ final readonly class BrokerManagement
         ]);
     }
 
-    /** Lets the queue take no message: RabbitMQ refuses a publish to it (reject-publish), a negative confirm. */
+    /**
+     * Lets the queue take no message: RabbitMQ refuses a publish to it (reject-publish), a negative confirm. A quorum
+     * queue refuses only once it is over its limit, so a filler message goes in first.
+     */
     public function fill(string $queue): void
     {
         $this->call('PUT', '/api/policies/%2F/' . self::POLICY, [
@@ -81,14 +95,21 @@ final readonly class BrokerManagement
             'apply-to' => 'queues',
             'priority' => 10,
         ]);
-        $until = microtime(true) + self::POLICY_TIMEOUT_SECONDS;
+        $until = microtime(true) + self::WAIT_SECONDS;
         do {
             /** @var array{policy?: string} $info */
             $info = $this->call('GET', '/api/queues/%2F/' . rawurlencode($queue));
             if (($info['policy'] ?? '') === self::POLICY) {
+                $this->call('POST', '/api/exchanges/%2F/amq.default/publish', [
+                    'properties' => [],
+                    'routing_key' => $queue,
+                    'payload' => 'filler',
+                    'payload_encoding' => 'string',
+                ]);
+
                 return;
             }
-            usleep(100_000);
+            usleep(self::POLL_MICROSECONDS);
         } while (microtime(true) < $until);
         throw new RuntimeException("policy on $queue not applied");
     }
