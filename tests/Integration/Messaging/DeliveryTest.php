@@ -166,6 +166,12 @@ final class DeliveryTest extends TestCase
             'content against the schema' => [
                 static fn (string $marker): string => str_replace('marker-of-the-counterexample', $marker, $example),
             ],
+            'the decoder fails with another error' => [
+                static fn (string $marker): string => json_encode(
+                    ['marker' => $marker, 'behaviour' => 'break_decoder'],
+                    JSON_THROW_ON_ERROR,
+                ),
+            ],
         ];
     }
 

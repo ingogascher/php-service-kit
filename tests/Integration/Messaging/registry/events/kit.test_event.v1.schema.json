@@ -11,8 +11,8 @@
       "description": "Unique per event of a test; no log line may contain it."
     },
     "behaviour": {
-      "enum": ["succeed", "fail_once", "fail_always", "hang"],
-      "description": "What the test handler does: succeed, fail in the first attempt, fail in every attempt, wait until the test releases it."
+      "enum": ["succeed", "fail_once", "fail_always", "hang", "break_decoder"],
+      "description": "What the test handler does: succeed, fail in the first attempt, fail in every attempt, wait until the test releases it; break_decoder: the decoder of the service fails with an error of its own."
     }
   },
   "required": ["marker", "behaviour"],

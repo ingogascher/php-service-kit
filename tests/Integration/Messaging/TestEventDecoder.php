@@ -13,6 +13,7 @@ use JsonSchema\Constraints\Factory;
 use JsonSchema\DraftIdentifiers;
 use JsonSchema\Validator;
 use Override;
+use RuntimeException;
 
 /** Decodes kit.test_event.v1 after the schema of the test registry, as a service decodes its events. */
 final readonly class TestEventDecoder implements EventDecoder
@@ -35,6 +36,9 @@ final readonly class TestEventDecoder implements EventDecoder
             throw new UnreadableEventException('the event does not follow its schema');
         }
         /** @var object{marker: string, behaviour: string} $payload */
+        if ($payload->behaviour === 'break_decoder') {
+            throw new RuntimeException('the decoder of the service broke');
+        }
 
         return new TestEvent($payload->marker, $payload->behaviour, $event->attempt);
     }
