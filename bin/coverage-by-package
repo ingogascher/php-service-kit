@@ -1,0 +1,81 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/*
+ * make coverage (aus my-entertainment entity-api übernommen): die Zeilenabdeckung des Testlaufs im Gate je oberstem
+ * Namespace unter src/, gelesen aus den Abdeckungsdaten der Testschritte — die Tests laufen kein zweites Mal. Rot
+ * unter der Untergrenze FLOOR_PERCENT. Ohne ausführbare Zeilen (das leere Gerüst) zählt die Abdeckung als 100 %.
+ *
+ *   bin/coverage-by-package <coverage.cov> …     (PHPUnits --coverage-php-Dateien)
+ */
+
+use SebastianBergmann\CodeCoverage\Node\AbstractNode;
+use SebastianBergmann\CodeCoverage\Node\Builder;
+use SebastianBergmann\CodeCoverage\Node\Directory;
+use SebastianBergmann\CodeCoverage\Serialization\Merger;
+use SebastianBergmann\CodeCoverage\StaticAnalysis\FileAnalyser;
+use SebastianBergmann\CodeCoverage\StaticAnalysis\ParsingSourceAnalyser;
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+const FLOOR_PERCENT = 80; // Untergrenze für neuen Code im Kit
+const EXIT_GREEN = 0;
+const EXIT_BELOW_FLOOR = 1;
+const EXIT_NOT_POSSIBLE = 3;
+
+/**
+ * The report tree of the merged coverage data, built the way PHPUnit's own reports build it.
+ *
+ * @param non-empty-list<non-empty-string> $files
+ */
+function report(array $files): Directory
+{
+    foreach ($files as $file) {
+        if (!is_file($file)) {
+            fwrite(STDERR, "coverage: $file is missing — run make test-unit first\n");
+            exit(EXIT_NOT_POSSIBLE);
+        }
+    }
+    // Kein Vergleich des Git-Stands (zweites Argument): der Arbeitsbaum darf sich zwischen den Testschritten ändern.
+    $merged = (new Merger())->merge($files, false);
+
+    return (new Builder(new FileAnalyser(new ParsingSourceAnalyser(), true, false)))
+        ->build($merged['codeCoverage'], $merged['testResults'], $merged['basePath']);
+}
+
+function percent(int $covered, int $lines): float
+{
+    return $lines === 0 ? 100.0 : 100.0 * $covered / $lines;
+}
+
+function row(string $name, AbstractNode $node): string
+{
+    $lines = $node->numberOfExecutableLines();
+    $covered = $node->numberOfExecutedLines();
+
+    return sprintf("  %-16s %6.2f %%  (%d of %d lines)\n", $name, percent($covered, $lines), $covered, $lines);
+}
+
+$files = array_values(array_filter(array_slice($argv, 1)));
+if ($files === []) {
+    fwrite(STDERR, "usage: bin/coverage-by-package <coverage.cov> …\n");
+    exit(EXIT_NOT_POSSIBLE);
+}
+$report = report($files);
+echo "line coverage per top namespace:\n";
+foreach ($report->directories() as $directory) {
+    echo row($directory->name(), $directory);
+}
+foreach ($report->files() as $file) {
+    echo row($file->name(), $file);
+}
+echo row('total', $report);
+
+$total = percent($report->numberOfExecutedLines(), $report->numberOfExecutableLines());
+if ($total < FLOOR_PERCENT) {
+    printf("coverage: %.2f %% is below the floor of %d %%\n", $total, FLOOR_PERCENT);
+    exit(EXIT_BELOW_FLOOR);
+}
+exit(EXIT_GREEN);

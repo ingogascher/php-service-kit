@@ -1,0 +1,15 @@
+{
+  "path": [
+    "src",
+    "tests"
+  ],
+  "format": [
+    "php"
+  ],
+  "minLines": 10,
+  "reporters": [
+    "console"
+  ],
+  "absolute": false,
+  "gitignore": true
+}

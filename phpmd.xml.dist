@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="php-service-kit"
+         xmlns="http://pmd.sf.net/ruleset/1.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sf.net/ruleset/1.0.0 http://pmd.sf.net/ruleset_xml_schema.xsd"
+         xsi:noNamespaceSchemaLocation="http://pmd.sf.net/ruleset_xml_schema.xsd">
+    <description>php-service-kit mess-detection rules (wie entity-api in my-entertainment).</description>
+
+    <rule ref="rulesets/codesize.xml"/>
+    <rule ref="rulesets/design.xml"/>
+    <rule ref="rulesets/unusedcode.xml"/>
+
+    <!-- cleancode without StaticAccess: Symfony idiom relies on static factories/facades
+         (e.g. Response::create, attribute defaults) where the rule only produces noise. -->
+    <rule ref="rulesets/cleancode.xml">
+        <exclude name="StaticAccess"/>
+    </rule>
+
+    <!-- naming with sensible bounds: $id and Doctrine's $em-style short names are fine, so is the
+         $e of a one-line closure. LongMethodName (new in phpmd 3, max 40) is off: test methods carry
+         their TC number plus the behaviour they pin (testTc087ALaterEventOfTheSameSecondIsApplied) —
+         the name IS the specification trace (umbrella feature workflow). -->
+    <rule ref="rulesets/naming.xml">
+        <exclude name="ShortVariable"/>
+        <exclude name="LongMethodName"/>
+    </rule>
+    <rule ref="rulesets/naming.xml/ShortVariable">
+        <properties>
+            <property name="exceptions" value="id,em,io,e"/>
+        </properties>
+    </rule>
+</ruleset>

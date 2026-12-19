@@ -1,0 +1,27 @@
+# Die CI ist das lokale Gate: `make quality-ci` kettet dieselben Schritte wie `make quality` im Dev-Container
+# (veraltete Abhängigkeiten warnen nur). Kein PHP- oder composer-Setup hier: das Dev-Image bringt sie mit, `make dev-up`
+# installiert die Abhängigkeiten. Nur von Hand (workflow_dispatch): privates Repo, keine Actions-Minuten.
+name: CI
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read   # nur lesen
+
+jobs:
+  quality:
+    name: Quality gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false   # kein Token des Laufs in .git/config für spätere Schritte
+          fetch-depth: 0               # die ganze Historie für `secrets`
+
+      - name: Quality gate
+        run: make quality-ci

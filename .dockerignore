@@ -1,0 +1,6 @@
+# Die Dev-Stufe kopiert nichts aus dem Arbeitsbaum: der Build-Kontext bleibt klein.
+/.git
+/vendor/
+/var/
+/.phpunit.cache/
+/.phpcs-cache

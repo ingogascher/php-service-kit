@@ -1,0 +1,5 @@
+# hadolint über das Dockerfile (make lint). Ausnahmen mit Grund:
+# - DL3008 (apt-Paketversionen pinnen): jede Stufe nimmt die neuesten Pakete des Basis-Images (`apt-get upgrade`);
+#   eine gepinnte Version würde diese Updates blockieren.
+ignored:
+  - DL3008

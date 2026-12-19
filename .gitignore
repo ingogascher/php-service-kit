@@ -1,0 +1,12 @@
+# Was das Gate und composer erzeugen
+/vendor/
+/var/
+/.phpcs-cache
+/.phpunit.cache/
+# lokale Überschreibungen der Werkzeug-Konfiguration
+/phpcs.xml
+/phpstan.neon
+/phpunit.xml
+# lokaler Zustand von Claude Code (Lauf-Protokolle)
+/.claude/state/
+/.claude/settings.local.json
