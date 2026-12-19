@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace Ingogascher\PhpServiceKit\Messaging;
 
-use LogicException;
 use DateTimeImmutable;
+use DateTimeZone;
 use Override;
 
 /** An event to publish, built with a new ID and the current time. */
 final readonly class Event implements PublishableEvent
 {
+    private const int UUID_BYTES = 16;
+    private const int VERSION_BYTE = 6;
+    private const int VARIANT_BYTE = 8;
+
     public function __construct(
         private string $name,
         private string $id,
@@ -26,7 +30,12 @@ final readonly class Event implements PublishableEvent
      */
     public static function create(string $name, array|object $payload): self
     {
-        throw new LogicException('not implemented');
+        return new self(
+            $name,
+            self::newId(),
+            new DateTimeImmutable('now', new DateTimeZone('UTC')),
+            json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+        );
     }
 
     #[Override]
@@ -51,5 +60,15 @@ final readonly class Event implements PublishableEvent
     public function body(): string
     {
         return $this->body;
+    }
+
+    /** A random UUID (version 4, RFC 9562) as the ID of the event. */
+    private static function newId(): string
+    {
+        $bytes = random_bytes(self::UUID_BYTES);
+        $bytes[self::VERSION_BYTE] = chr((ord($bytes[self::VERSION_BYTE]) & 0x0f) | 0x40);
+        $bytes[self::VARIANT_BYTE] = chr((ord($bytes[self::VARIANT_BYTE]) & 0x3f) | 0x80);
+
+        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
     }
 }

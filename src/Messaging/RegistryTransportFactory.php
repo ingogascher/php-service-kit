@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Ingogascher\PhpServiceKit\Messaging;
 
-use LogicException;
 use Override;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
@@ -22,8 +21,6 @@ use Symfony\Component\Messenger\Transport\TransportInterface;
  */
 final readonly class RegistryTransportFactory implements TransportFactoryInterface
 {
-    public const string SCHEME = 'registry+amqp';
-
     /**
      * @param ContainerInterface $decoders the EventDecoder of each subscribed event, by event name
      * @param list<string>       $events   the subscribed events
@@ -31,26 +28,45 @@ final readonly class RegistryTransportFactory implements TransportFactoryInterfa
     public function __construct(
         private ContainerInterface $decoders,
         private array $events,
-        private RetryPlan $plan,
         private int $prefetch,
         private int $reconnectIntervalMs,
         private float $confirmTimeout,
-        private ?LoggerInterface $logger,
+        private LoggerInterface $logger,
     ) {
     }
 
+    /** @param array<array-key, mixed> $options */
     #[Override]
     public function createTransport(
         #[SensitiveParameter] string $dsn,
         #[SensitiveParameter] array $options,
         SerializerInterface $serializer,
     ): TransportInterface {
-        throw new LogicException('not implemented');
+        $registry = RegistryDsn::parse($dsn);
+        $queues = [];
+        foreach ($this->events as $event) {
+            $queues[Topology::queue($registry->service, $event)] = $event;
+        }
+        $options['confirm_timeout'] = $this->confirmTimeout;
+        $events = $registry->connectionTo(
+            Topology::EVENTS_EXCHANGE,
+            array_keys($queues),
+            [...$options, 'prefetch_count' => $this->prefetch],
+        );
+        $retry = $registry->connectionTo(Topology::RETRY_EXCHANGE, [], $options);
+        $decoder = new DeliveryDecoder($queues, $this->decoders, $this->logger);
+
+        return new RegistryTransport(
+            new EventReceiver($events, $decoder, $this->reconnectIntervalMs, $this->logger),
+            new EventPublisher($registry->service, $events, $retry, $this->logger),
+        );
     }
 
+    /** @param array<array-key, mixed> $options */
     #[Override]
     public function supports(#[SensitiveParameter] string $dsn, #[SensitiveParameter] array $options): bool
     {
-        return str_starts_with($dsn, self::SCHEME . '://') || str_starts_with($dsn, 'registry+amqps://');
+        return str_starts_with($dsn, RegistryDsn::SCHEME . '://')
+            || str_starts_with($dsn, RegistryDsn::SCHEME . 's://');
     }
 }

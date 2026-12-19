@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Ingogascher\PhpServiceKit\Messaging;
 
-use LogicException;
 use Override;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
@@ -28,6 +27,9 @@ final readonly class BuiltInRetryOutsideTheRegistry implements EventSubscriberIn
 
     public function onMessageFailed(WorkerMessageFailedEvent $event): void
     {
-        throw new LogicException('not implemented');
+        if ($event->getEnvelope()->last(ReceivedEventStamp::class) !== null) {
+            return;
+        }
+        $this->inner->onMessageFailed($event);
     }
 }

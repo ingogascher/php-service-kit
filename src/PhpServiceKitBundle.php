@@ -23,6 +23,10 @@ use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
  */
 final class PhpServiceKitBundle extends AbstractBundle
 {
+    /**
+     * @psalm-suppress InvalidTemplateParam, PossiblyUndefinedMethod psalm reads the root node of Symfony's docblock as
+     *     a scalar node; phpstan and the runtime see the array node
+     */
     #[Override]
     public function configure(DefinitionConfigurator $definition): void
     {
@@ -69,9 +73,9 @@ final class PhpServiceKitBundle extends AbstractBundle
             ->end();
     }
 
-    /** @param array<string, mixed> $config */
+    /** @param array<array-key, mixed> $config */
     #[Override]
-    public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
+    public function loadExtension(array $config, ContainerConfigurator $configurator, ContainerBuilder $container): void
     {
         /**
          * @var array{enabled: bool, subscriptions: array<string, string>, prefetch: int, reconnect_interval_ms: int,
@@ -81,19 +85,18 @@ final class PhpServiceKitBundle extends AbstractBundle
         if (!$messaging['enabled']) {
             return;
         }
-        $logger = new Reference('logger', ContainerInterface::NULL_ON_INVALID_REFERENCE);
+        $logger = new Reference('logger');
 
-        $builder->register(RetryPlan::class, RetryPlan::class)
+        $container->register(RetryPlan::class, RetryPlan::class)
             ->setArguments([$messaging['retry']['first_wait_ms'], $messaging['retry']['attempts']]);
 
-        $builder->register(RegistryTransportFactory::class, RegistryTransportFactory::class)
+        $container->register(RegistryTransportFactory::class, RegistryTransportFactory::class)
             ->setArguments([
                 new ServiceLocatorArgument(array_map(
                     static fn (string $decoder): Reference => new Reference($decoder),
                     $messaging['subscriptions'],
                 )),
                 array_keys($messaging['subscriptions']),
-                new Reference(RetryPlan::class),
                 $messaging['prefetch'],
                 $messaging['reconnect_interval_ms'],
                 $messaging['confirm_timeout'],
@@ -102,12 +105,12 @@ final class PhpServiceKitBundle extends AbstractBundle
             ->addTag('messenger.transport_factory')
             ->addTag('monolog.logger', ['channel' => 'messaging']);
 
-        $builder->register(RetryAfterPlan::class, RetryAfterPlan::class)
+        $container->register(RetryAfterPlan::class, RetryAfterPlan::class)
             ->setArguments([new Reference('messenger.receiver_locator'), new Reference(RetryPlan::class), $logger])
             ->addTag('kernel.event_subscriber')
             ->addTag('monolog.logger', ['channel' => 'messaging']);
 
-        $builder->register(BuiltInRetryOutsideTheRegistry::class, BuiltInRetryOutsideTheRegistry::class)
+        $container->register(BuiltInRetryOutsideTheRegistry::class, BuiltInRetryOutsideTheRegistry::class)
             ->setDecoratedService(
                 'messenger.retry.send_failed_message_for_retry_listener',
                 null,

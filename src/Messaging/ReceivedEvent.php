@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace Ingogascher\PhpServiceKit\Messaging;
 
-use LogicException;
 use DateTimeImmutable;
+use JsonException;
+use stdClass;
 
 /** An event as a consumer receives it, before its decoder turns it into the message of the service. */
 final readonly class ReceivedEvent
@@ -26,6 +27,15 @@ final readonly class ReceivedEvent
      */
     public function payload(): object
     {
-        throw new LogicException('not implemented');
+        try {
+            $payload = json_decode($this->body, false, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $e) {
+            throw new UnreadableEventException('the body of the event is no JSON: ' . $e->getMessage(), 0, $e);
+        }
+        if (!$payload instanceof stdClass) {
+            throw new UnreadableEventException('the body of the event is no JSON object');
+        }
+
+        return $payload;
     }
 }

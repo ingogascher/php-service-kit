@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Ingogascher\PhpServiceKit\Messaging;
 
-use LogicException;
-
 /**
  * When a consumer tries a failed event again: the wait before the second attempt is the first wait, each further wait
  * doubles; after the last attempt the event goes to the dead-letter queue. rabbitmq-setup (go-service-kit) builds the
@@ -29,18 +27,18 @@ final readonly class RetryPlan
     /** Five attempts, the waits 30 s, 1 min, 2 min, 4 min — so a deploy of a few minutes does not end in the DLQ. */
     public static function standard(): self
     {
-        throw new LogicException('not implemented');
+        return new self(self::STANDARD_FIRST_WAIT_MS, self::STANDARD_ATTEMPTS);
     }
 
     /** How often an event is tried before it goes to the dead-letter queue. */
     public function attempts(): int
     {
-        throw new LogicException('not implemented');
+        return $this->attempts;
     }
 
     /** The wait in milliseconds before the given attempt (2 … attempts). */
     public function waitBeforeAttemptMs(int $attempt): int
     {
-        throw new LogicException('not implemented');
+        return $this->firstWaitMs << max(0, $attempt - 2);
     }
 }
