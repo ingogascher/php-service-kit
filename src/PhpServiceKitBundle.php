@@ -73,6 +73,19 @@ final class PhpServiceKitBundle extends AbstractBundle
             ->end();
     }
 
+    /**
+     * With messaging on, Messenger handles a redelivered event again instead of rejecting it: RabbitMQ redelivers what
+     * a broken connection left unacknowledged, and the delivery limit of the registry's queues ends a redelivery loop
+     * in the dead-letter queue (go-service-kit does the same).
+     */
+    #[Override]
+    public function prependExtension(ContainerConfigurator $configurator, ContainerBuilder $container): void
+    {
+        if (self::messagingEnabled($container->getExtensionConfig('php_service_kit'))) {
+            $container->prependExtensionConfig('messenger', ['reject_redelivered_messages' => false]);
+        }
+    }
+
     /** @param array<array-key, mixed> $config */
     #[Override]
     public function loadExtension(array $config, ContainerConfigurator $configurator, ContainerBuilder $container): void
@@ -118,5 +131,19 @@ final class PhpServiceKitBundle extends AbstractBundle
                 ContainerInterface::IGNORE_ON_INVALID_REFERENCE,
             )
             ->setArguments([new Reference(BuiltInRetryOutsideTheRegistry::class . '.inner')]);
+    }
+
+    /** @param array<array-key, mixed> $configs the configs of the bundle, before they are merged */
+    private static function messagingEnabled(array $configs): bool
+    {
+        $enabled = false;
+        foreach ($configs as $config) {
+            $messaging = is_array($config) ? ($config['messaging'] ?? null) : null;
+            if ($messaging !== null) {
+                $enabled = !in_array($messaging, [false, ['enabled' => false]], true);
+            }
+        }
+
+        return $enabled;
     }
 }
