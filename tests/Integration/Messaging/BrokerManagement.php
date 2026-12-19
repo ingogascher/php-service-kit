@@ -12,6 +12,7 @@ final readonly class BrokerManagement
     private const int PORT = 15672;
     private const string MANAGED_TAG = 'event-registry';
     private const string POLICY = 'kit-test-full';
+    private const float KEEP_CLOSING_SECONDS = 3.0;
     private const int WAIT_SECONDS = 10;
     private const int POLL_MICROSECONDS = 100_000;
 
@@ -58,7 +59,11 @@ final readonly class BrokerManagement
      */
     public function closeConnectionsOf(string $user): void
     {
+        // The API lists a connection only after a moment and a closed one for a moment longer: keep closing what it
+        // lists for a while after the first close, so the connection of the running worker is closed for certain
+        // (with the wrong password set, no new one comes in).
         $until = microtime(true) + self::WAIT_SECONDS;
+        $closedUntil = null;
         do {
             /** @var list<array{name: string, user: string}> $connections */
             $connections = $this->call('GET', '/api/connections?columns=name,user');
@@ -66,12 +71,17 @@ final readonly class BrokerManagement
             foreach ($ofUser as $connection) {
                 $this->call('DELETE', '/api/connections/' . rawurlencode($connection['name']), null, [404]);
             }
-            if ($ofUser !== []) {
+            if ($ofUser !== [] && $closedUntil === null) {
+                $closedUntil = microtime(true) + self::KEEP_CLOSING_SECONDS;
+            }
+            if ($closedUntil !== null && microtime(true) >= $closedUntil) {
                 return;
             }
             usleep(self::POLL_MICROSECONDS);
         } while (microtime(true) < $until);
-        throw new RuntimeException("no connection of $user to close");
+        if ($closedUntil === null) {
+            throw new RuntimeException("no connection of $user to close");
+        }
     }
 
     /** Gives kit-test a wrong password (its next connections fail) or, with null, its own again. */
