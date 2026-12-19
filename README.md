@@ -1,11 +1,11 @@
 # php-service-kit
 
 Symfony-Bundle `ingogascher/php-service-kit` mit den Bausteinen der PHP-Services aus den Microservice-Projekten von
-`my-claude-template` — das PHP-Gegenstück zu `go-service-kit`. Geplant: Messaging (RabbitMQ, Aufbau nach der
-Registry eines Vertrags-Repos) und Observability (OpenTelemetry). Bisher steht nur das Gerüst: das Bundle
-`Ingogascher\PhpServiceKit\PhpServiceKitBundle` ohne eigene Dienste. Lizenz: MIT (`LICENSE`).
+`my-claude-template` — das PHP-Gegenstück zu `go-service-kit`. Das Bundle `Ingogascher\PhpServiceKit\PhpServiceKitBundle`
+bringt Messaging (Events über RabbitMQ nach der Registry eines Vertrags-Repos, Abschnitt *Messaging*); geplant ist
+Observability (OpenTelemetry). Lizenz: MIT (`LICENSE`).
 
-PHP ≥ 8.5.12, Symfony 8.2.
+PHP ≥ 8.5.12 mit `ext-amqp`, Symfony 8.2.
 
 ## Einbinden
 
@@ -18,7 +18,7 @@ Das Paket liegt nicht auf Packagist; ein Service holt es per Composer direkt aus
         { "type": "vcs", "url": "https://github.com/ingogascher/php-service-kit.git" }
     ],
     "require": {
-        "ingogascher/php-service-kit": "^0.1"
+        "ingogascher/php-service-kit": "^0.2"
     }
 }
 ```
@@ -28,6 +28,46 @@ Dann in `config/bundles.php`:
 ```php
 Ingogascher\PhpServiceKit\PhpServiceKitBundle::class => ['all' => true],
 ```
+
+## Messaging
+
+Events zwischen Services über RabbitMQ nach der Registry des Vertrags-Repos, wie `go-service-kit/messaging` (v0.6.0):
+Topologie, Benutzer und Rechte legt `rabbitmq-setup` (go-service-kit) beim Start des Stacks an — der Service legt nichts
+an und darf es auch nicht. Das Kit bringt dazu einen Transport für Symfony Messenger mit
+(`symfony/amqp-messenger`, braucht `ext-amqp`).
+
+| Was | Wie |
+|---|---|
+| Anmelden | DSN `registry+amqp://<service>:<passwort>@<host>:5672/%2f` — der Benutzer ist der Name des Service in der Registry |
+| Empfangen | je abonniertem Event die Queue `<service>.<event>`, ein Dauer-Consumer mit höchstens `prefetch` (10) unbestätigten Events je Queue; Bestätigung erst, wenn der Handler fertig ist |
+| Zuordnung | über die Queue des Abonnements: ihr `EventDecoder` macht aus dem Body (JSON des Schemas) die Nachricht des Service — kein PHP-Klassenname im Header |
+| Wiederholung | nach dem Plan (Standard 5 Versuche, Pausen 30 s, 1, 2, 4 min): das unveränderte Event mit `x-attempt` an `events.retry` in die Warte-Queue `<service>.<event>.wait.<n>`; nach dem letzten Versuch oder sofort, wenn es unlesbar oder schemawidrig ist (`UnreadableEventException`), lehnt der Worker es ab und RabbitMQ legt es in `<service>.<event>.dlq` |
+| Senden | eine Nachricht, die `PublishableEvent` umsetzt (z. B. `Event::create($name, $payload)`), an den Exchange `events`: Routing-Key und `type` = Name, `message_id`, `timestamp`, persistent; der Aufrufer erhält einen Fehler, wenn RabbitMQ nicht bestätigt (Publisher Confirms) — keine Outbox |
+| Verbindung | geht sie verloren, verbindet der Worker sich nach `reconnect_interval_ms` neu; jeder gescheiterte Versuch ist eine Logzeile (`event.name` = `messaging.connection_failed`) |
+| Log | Zeilen zu Versand, Wiederholung und Fehler-Warteschlange nennen Name und Kennung des Events, nie seinen Inhalt |
+
+Einschalten (Beispiel einer `config/packages/messenger.yaml` bzw. `php_service_kit.yaml`):
+
+```yaml
+php_service_kit:
+    messaging:
+        subscriptions:                       # Event der Registry => Service-ID seines EventDecoder
+            entity.updated.v2: App\Messaging\EntityUpdatedDecoder
+        # retry: { first_wait_ms: 30000, attempts: 5 }   # Standard; kürzer warten oder seltener versuchen geht, länger nicht
+        # prefetch: 10, reconnect_interval_ms: 5000, confirm_timeout: 10
+
+messenger:
+    transports:
+        events: '%env(RABBITMQ_DSN)%'          # registry+amqp://entity-api:…@rabbitmq:5672/%2f
+    routing:
+        Ingogascher\PhpServiceKit\Messaging\PublishableEvent: events
+```
+
+Der Worker läuft mit `bin/console messenger:consume events`. Für den Transport des Kits braucht der Service weder
+`retry_strategy` noch `failure_transport`: die Wiederholung von Messenger lässt seine Events aus
+(`BuiltInRetryOutsideTheRegistry`), die Fehler-Warteschlange ist die DLQ der Registry. `messenger:setup-transports`
+legt für ihn nichts an. Ein `EventDecoder` prüft das Event gegen sein Schema und wirft sonst `UnreadableEventException`;
+`ReceivedEvent::payload()` liefert den Body als JSON-Objekt.
 
 ## Quality Gate
 
@@ -44,7 +84,10 @@ Alles läuft im Dev-Container (`make dev-up` baut ihn, `make dev-down` entfernt 
 Die Schritte: `lint` (phpcs PSR-12 + strict_types, hadolint), `typecheck` (phpstan, psalm), `complexity` (phpmd),
 `duplication` (jscpd; neue Kopien rot, angenommene stünden in `jscpd-baseline.json`), `deps-audit`
 (composer audit), `secrets` (gitleaks über die Historie), `outdated` (composer outdated), `test-unit` (phpunit mit
-Abdeckung), `coverage` (Untergrenze in `bin/coverage-by-package`). `dead-code`, `architecture`, `policy`,
-`test-integration`, `test-contract` und `test-e2e` entfallen vorerst; `make` nennt je den Grund.
+Abdeckung), `test-integration` (phpunit gegen ein Wegwerf-RabbitMQ im eigenen Docker-Netz: Topologie und Benutzer
+baut `rabbitmq-setup` aus `go-service-kit` v0.6.0 aus der Test-Registry unter `tests/Integration/Messaging/registry`;
+das Image baut `make rabbitmq-setup-image` nur, wenn es fehlt), `coverage` (Untergrenze in `bin/coverage-by-package`,
+über beide Testläufe). `dead-code`, `architecture`, `policy`, `test-contract` und `test-e2e` entfallen vorerst; `make`
+nennt je den Grund.
 
 Die CI (`.github/workflows/ci.yml`) fährt `make quality-ci` beim Versions-Tag (`v*`) und von Hand.
