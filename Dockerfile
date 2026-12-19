@@ -22,9 +22,9 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends curl git unzip \
  && rm -rf /var/lib/apt/lists/*
-# zip für composer, pcov für die Abdeckung
+# zip für composer, pcov für die Abdeckung, amqp für Messenger mit RabbitMQ (symfony/amqp-messenger)
 RUN mv "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini" \
- && install-php-extensions zip pcov
+ && install-php-extensions zip pcov amqp
 COPY --from=composer:2.11.4 /usr/bin/composer /usr/bin/composer
 # jscpd auf Node.js aus der node-Stufe; npm wird nur zum Installieren gebraucht und geht wieder.
 COPY --from=node /usr/local/bin/node /usr/local/bin/node

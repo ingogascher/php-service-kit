@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.2.0 — 2026-12-19
+
+- Messaging nach der Registry, wie `go-service-kit/messaging` v0.6.0 (my-entertainment, Vorhaben 070): Transport
+  `registry+amqp://<service>:<passwort>@…` für Symfony Messenger (`symfony/amqp-messenger`, `ext-amqp`), der nichts
+  anlegt; Dauer-Consumer mit höchstens 10 unbestätigten Events, Bestätigung nach dem Handler; Zuordnung über die Queue
+  des Abonnements (`php_service_kit.messaging.subscriptions`, `EventDecoder`); Wiederholung nach dem Plan (5 Versuche,
+  30 s, 1, 2, 4 min) über `events.retry`, danach oder bei einem unlesbaren Event die DLQ; Senden mit Publisher
+  Confirms (`PublishableEvent`, `Event::create`), ohne Outbox; Neuverbinden mit einer Logzeile je gescheitertem
+  Versuch; keine Logzeile nennt den Inhalt eines Events.
+- Ein Decoder, der mit einem anderen Fehler als `UnreadableEventException` scheitert, beendet den Worker nicht: das
+  Event geht wie ein unlesbares in die DLQ. Kopien in einen `failure_transport` des Service entstehen nicht.
+- Neues Gate-Ziel `test-integration` gegen ein Wegwerf-RabbitMQ, Topologie aus `rabbitmq-setup` (go-service-kit
+  v0.6.0); Dev-Image mit `ext-amqp`.
+
+### Umstieg
+
+- `ext-amqp` ist jetzt Pflicht, auch ohne Messaging: das Paket verlangt es samt `symfony/messenger`,
+  `symfony/amqp-messenger` und `symfony/event-dispatcher` in `require`. Das Image des Service braucht die Extension.
+
 ## 0.1.1 — 2026-12-19
 
 - Repo öffentlich; die CI läuft jetzt auch beim Versions-Tag (`v*`), nicht nur von Hand. Einbinden im README per
