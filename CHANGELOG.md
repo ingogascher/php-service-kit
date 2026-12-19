@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 — 2026-12-20
+
+- Dev-Container (`Dockerfile`): das Aktualisieren der Systempakete ist wieder die erste Anweisung nach `FROM`; die
+  `ARG`-Zeilen stehen danach (Prüfung der Systempakete aus my-claude-template, `pruefe-systempakete.sh`).
+
 ## 0.2.0 — 2026-12-19
 
 - Messaging nach der Registry, wie `go-service-kit/messaging` v0.6.0 (my-entertainment, Vorhaben 070): Transport

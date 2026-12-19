@@ -13,15 +13,15 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update \
 # Dasselbe PHP-Image wie die Services, die das Bundle einbinden (FrankenPHP 1.14.2 auf PHP 8.5.14, Debian 13 trixie):
 # das volle Tag, jeder Build holt es frisch (`--pull`). Mitgebracht: install-php-extensions.
 FROM dunglas/frankenphp:1.14.2-php8.5.14-trixie AS dev
+RUN DEBIAN_FRONTEND=noninteractive apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends curl git unzip \
+ && rm -rf /var/lib/apt/lists/*
 ARG HADOLINT_VERSION=2.17.0
 ARG HADOLINT_SHA256=f6b18723466c74b16396a3d9a7018a7822592978a7246ddb6f4e2de1357706b3
 ARG GITLEAKS_VERSION=8.30.1
 ARG GITLEAKS_SHA256=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
 ARG JSCPD_VERSION=5.4.4
-RUN DEBIAN_FRONTEND=noninteractive apt-get update \
- && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
- && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends curl git unzip \
- && rm -rf /var/lib/apt/lists/*
 # zip für composer, pcov für die Abdeckung, amqp für Messenger mit RabbitMQ (symfony/amqp-messenger)
 RUN mv "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini" \
  && install-php-extensions zip pcov amqp
