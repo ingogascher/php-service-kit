@@ -1,10 +1,13 @@
 # Die CI ist das lokale Gate: `make quality-ci` kettet dieselben Schritte wie `make quality` im Dev-Container
 # (veraltete Abhängigkeiten warnen nur). Kein PHP- oder composer-Setup hier: das Dev-Image bringt sie mit, `make dev-up`
-# installiert die Abhängigkeiten. Nur von Hand (workflow_dispatch): privates Repo, keine Actions-Minuten.
+# installiert die Abhängigkeiten.
+# Läuft beim Versions-Tag (`v*`) und von Hand: öffentliches Repo (Leitlinie *CI privater Repos nur von Hand*).
 name: CI
 
 on:
-  workflow_dispatch:
+  push:
+    tags: ['v*']   # nur an Versionen vX.Y.Z — kein Lauf bei einem Push auf einen Branch
+  workflow_dispatch:   # von Hand
 
 concurrency:
   group: ci-${{ github.ref }}

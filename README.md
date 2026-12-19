@@ -15,7 +15,7 @@ Das Paket liegt nicht auf Packagist; ein Service holt es per Composer direkt aus
 ```json
 {
     "repositories": [
-        { "type": "vcs", "url": "git@github.com:ingogascher/php-service-kit.git" }
+        { "type": "vcs", "url": "https://github.com/ingogascher/php-service-kit.git" }
     ],
     "require": {
         "ingogascher/php-service-kit": "^0.1"
@@ -47,4 +47,4 @@ Die Schritte: `lint` (phpcs PSR-12 + strict_types, hadolint), `typecheck` (phpst
 Abdeckung), `coverage` (Untergrenze in `bin/coverage-by-package`). `dead-code`, `architecture`, `policy`,
 `test-integration`, `test-contract` und `test-e2e` entfallen vorerst; `make` nennt je den Grund.
 
-Die CI (`.github/workflows/ci.yml`) fährt `make quality-ci` und startet nur von Hand.
+Die CI (`.github/workflows/ci.yml`) fährt `make quality-ci` beim Versions-Tag (`v*`) und von Hand.
