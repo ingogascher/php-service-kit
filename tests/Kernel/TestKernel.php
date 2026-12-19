@@ -30,7 +30,8 @@ final class TestKernel extends Kernel
 
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir() . '/php-service-kit/cache/' . $this->environment;
+        // a container of its own per process: one cached from an earlier run would skip the bundle's code
+        return sys_get_temp_dir() . '/php-service-kit/cache/' . $this->environment . '/' . getmypid();
     }
 
     public function getLogDir(): string

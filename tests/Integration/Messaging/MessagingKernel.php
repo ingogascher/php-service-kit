@@ -65,7 +65,8 @@ final class MessagingKernel extends Kernel
     #[Override]
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir() . '/php-service-kit/messaging-cache/' . $this->environment;
+        // a container of its own per process: one cached from an earlier run would skip the bundle's code
+        return sys_get_temp_dir() . '/php-service-kit/messaging-cache/' . $this->environment . '/' . getmypid();
     }
 
     #[Override]
