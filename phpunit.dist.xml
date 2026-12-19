@@ -16,9 +16,14 @@
     </php>
 
     <testsuites>
-        <!-- Ohne Broker und Datenbank (make test-unit): alles unter tests/. -->
+        <!-- Ohne Broker und Datenbank (make test-unit): alles unter tests/ außer tests/Integration. -->
         <testsuite name="unit">
             <directory>tests</directory>
+            <exclude>tests/Integration</exclude>
+        </testsuite>
+        <!-- Gegen einen Wegwerf-RabbitMQ, aufgebaut von rabbitmq-setup aus der Test-Registry (make test-integration). -->
+        <testsuite name="integration">
+            <directory>tests/Integration</directory>
         </testsuite>
     </testsuites>
 

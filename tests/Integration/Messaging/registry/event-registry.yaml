@@ -1,0 +1,7 @@
+# Test-Registry für die Integrationstests des Messaging (my-entertainment 070 TC-006): ein Event, das der Test-Service
+# selbst sendet und empfängt. rabbitmq-setup (go-service-kit) baut daraus Queues, Warte- und Fehler-Warteschlangen und
+# den Benutzer kit-test ohne Anlegerecht.
+events:
+  kit.test_event.v1:
+    publisher: kit-test
+    consumers: [kit-test]
