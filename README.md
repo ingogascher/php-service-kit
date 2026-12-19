@@ -42,9 +42,9 @@ Alles läuft im Dev-Container (`make dev-up` baut ihn, `make dev-down` entfernt 
 | `make help` | alle Ziele |
 
 Die Schritte: `lint` (phpcs PSR-12 + strict_types, hadolint), `typecheck` (phpstan, psalm), `complexity` (phpmd),
-`duplication` (jscpd; neue Kopien rot, angenommene stünden in `jscpd-baseline.json`), `deps-audit` (composer audit), `secrets` (gitleaks über die
-Historie), `outdated` (composer outdated), `test-unit` (phpunit mit Abdeckung), `coverage` (Untergrenze in
-`bin/coverage-by-package`). `dead-code`, `architecture`, `policy`, `test-integration`, `test-contract` und
-`test-e2e` entfallen vorerst; `make` nennt je den Grund.
+`duplication` (jscpd; neue Kopien rot, angenommene stünden in `jscpd-baseline.json`), `deps-audit`
+(composer audit), `secrets` (gitleaks über die Historie), `outdated` (composer outdated), `test-unit` (phpunit mit
+Abdeckung), `coverage` (Untergrenze in `bin/coverage-by-package`). `dead-code`, `architecture`, `policy`,
+`test-integration`, `test-contract` und `test-e2e` entfallen vorerst; `make` nennt je den Grund.
 
 Die CI (`.github/workflows/ci.yml`) fährt `make quality-ci` und startet nur von Hand.
