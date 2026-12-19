@@ -11,6 +11,7 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Exception\WrappedExceptionsInterface;
+use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
 use Throwable;
 
 /**
@@ -50,6 +51,7 @@ final readonly class RetryAfterPlan implements EventSubscriberInterface
                 . '{exception.message}',
                 ['event.name' => 'messaging.dead_lettered'] + $context,
             );
+            $this->keepFromFailureTransport($event);
 
             return;
         }
@@ -64,6 +66,7 @@ final readonly class RetryAfterPlan implements EventSubscriberInterface
                 ['event.name' => 'messaging.retry_failed', 'error' => $e->getMessage()] + $context,
             );
             $event->addStamps(new RedeliverStamp());
+            $this->keepFromFailureTransport($event);
 
             return;
         }
@@ -73,6 +76,15 @@ final readonly class RetryAfterPlan implements EventSubscriberInterface
             ['event.name' => 'messaging.retry_scheduled', 'next_attempt' => $next, 'retry_in_ms' => $waitMs] + $context,
         );
         $event->setForRetry();
+    }
+
+    /**
+     * The dead-letter queue or RabbitMQ holds the event: a failure_transport of the service must not get a copy too
+     * (Messenger's SendFailedMessageToFailureTransportListener skips envelopes with this stamp).
+     */
+    private function keepFromFailureTransport(WorkerMessageFailedEvent $event): void
+    {
+        $event->addStamps(new SentToFailureTransportStamp($event->getReceiverName()));
     }
 
     private function transportOf(string $name): ?RegistryTransport

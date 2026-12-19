@@ -10,6 +10,7 @@ use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Bridge\Amqp\Transport\AmqpReceivedStamp;
 use Symfony\Component\Messenger\Envelope;
+use Throwable;
 
 /**
  * Turns a delivery from a queue into the message of the service: the subscription of the queue names the event, its
@@ -49,7 +50,9 @@ final readonly class DeliveryDecoder
             /** @var EventDecoder $decoder */
             $decoder = $this->decoders->get($event);
             $message = $decoder->decode($received);
-        } catch (UnreadableEventException $e) {
+        } catch (Throwable $e) {
+            // Unreadable, or the decoder of the service broke (a missing decoder, a schema library, a TypeError): the
+            // same event would break it again, so it goes to the dead-letter queue instead of stopping the worker.
             $this->logger->error(
                 'event {event} {messaging.message.id} is unreadable; moved to the dead-letter queue: {error}',
                 [

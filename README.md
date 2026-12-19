@@ -68,7 +68,7 @@ Der Worker läuft mit `bin/console messenger:consume events`. Für den Transport
 (`BuiltInRetryOutsideTheRegistry`), die Fehler-Warteschlange ist die DLQ der Registry. `messenger:setup-transports`
 legt für ihn nichts an. Mit eingeschaltetem Messaging setzt das Bundle `messenger.reject_redelivered_messages` auf `false`:
 ein Event, das RabbitMQ nach einer abgebrochenen Verbindung erneut zustellt, wird normal verarbeitet; eine Schleife
-beendet die Zustellgrenze der Queue (`x-delivery-limit`) in der DLQ. Ein `EventDecoder` prüft das Event gegen sein Schema und wirft sonst `UnreadableEventException`;
+beendet die Zustellgrenze der Queue (`x-delivery-limit`) in der DLQ. Die Einstellung gilt für alle Transporte der App; ein Service kann sie in seiner `messenger.yaml` überschreiben, dann lehnt Messenger solche Events wieder ab. Ein `EventDecoder` prüft das Event gegen sein Schema und wirft sonst `UnreadableEventException`;
 `ReceivedEvent::payload()` liefert den Body als JSON-Objekt.
 
 ## Quality Gate
