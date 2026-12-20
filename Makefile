@@ -48,7 +48,7 @@ SETUP_SOURCE   := https://github.com/ingogascher/go-service-kit.git\#v0.6.0
 
 entfaellt = @echo "  $@: entfällt — $(1)"
 
-.PHONY: help quality quality-ci cs cs-fast audit tests lint format typecheck complexity dead-code duplication \
+.PHONY: help test-namen quality quality-ci cs cs-fast audit tests lint format typecheck complexity dead-code duplication \
 	architecture policy deps-audit secrets outdated test-unit test-integration test-contract test-e2e coverage \
 	rabbitmq-setup-image dev-ensure dev-up dev-down dev-shell install update
 
@@ -64,7 +64,7 @@ quality-ci: export GATE_CI := 1
 quality-ci: cs audit tests ## Dasselbe Gate, wie es die CI fährt (outdated nur Warnung)
 
 # Nichts davon kompiliert; die Typprüfungen (phpstan, psalm) bleiben draußen.
-cs-fast: lint complexity duplication architecture ## Schnelle Prüfung ohne Typprüfung
+cs-fast: test-namen lint complexity duplication architecture ## Schnelle Prüfung ohne Typprüfung
 
 cs: lint typecheck complexity dead-code duplication architecture policy ## Statische Prüfung
 
@@ -110,7 +110,10 @@ outdated: dev-ensure ## Direkte Abhängigkeiten hinter der neuesten Version (com
 
 # --- Tests: offline und deterministisch; die Suite läuft je Gate einmal, coverage liest diesen Lauf ----------
 
-tests: test-unit test-integration test-contract test-e2e coverage ## Alle Tests
+tests: test-namen test-unit test-integration test-contract test-e2e coverage ## Alle Tests
+
+test-namen: ## Namen je Clone (tests/clone-namen.sh, auf dem Host, ohne Container)
+	@bash tests/clone-namen.sh
 
 test-unit: dev-ensure ## Tests ohne Broker und Datenbank (schreibt die Abdeckung)
 	$(DEV_EXEC) vendor/bin/phpunit --testsuite unit --coverage-php $(COVERAGE_DIR)/unit.cov
