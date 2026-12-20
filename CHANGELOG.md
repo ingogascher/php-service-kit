@@ -4,7 +4,10 @@
 
 - Observability (my-entertainment, Vorhaben 071): Monolog-Formatter `Observability\LogContractFormatter` nach dem
   Log-Vertrag `log-entry.v1` — Herkunft aus `OTEL_SERVICE_NAME`/`OTEL_RESOURCE_ATTRIBUTES`, Trace des laufenden Spans,
-  Ausnahme in den Feldern des Vertrags; vom Bundle als Service registriert.
+  Ausnahme in den Feldern des Vertrags; vom Bundle als Service registriert. `attributes` hält samt `logger.name`
+  höchstens 64 Einträge (`maxProperties` des Vertrags).
+- Messaging: die Zeilen zu Wiederholung und Fehler-Warteschlange geben die Ursache im Kontext-Schlüssel `exception`
+  weiter statt als `exception.type`/`exception.message`; die Meldung nennt den Text der Ausnahme nicht mehr.
 - Messaging: der Worker verarbeitet ein Event in einem Span `process <event>`, dessen Elternteil der `traceparent` der
   Nachricht ist; ohne Header ein neuer Trace.
 - Tests prüfen gegen eine Kopie des Log-Vertrags aus der Vertrags-Vorlage von `my-claude-template` (v2.17.0).

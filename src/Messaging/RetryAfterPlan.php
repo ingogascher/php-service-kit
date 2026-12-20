@@ -47,8 +47,7 @@ final readonly class RetryAfterPlan implements EventSubscriberInterface
         $context = self::context($received, $error);
         if (self::unreadable($error) || $received->attempt >= $this->plan->attempts()) {
             $this->logger->error(
-                'event {event} {messaging.message.id} moved to the dead-letter queue after attempt {attempt}: '
-                . '{exception.message}',
+                'event {event} {messaging.message.id} moved to the dead-letter queue after attempt {attempt}',
                 ['event.name' => 'messaging.dead_lettered'] + $context,
             );
             $this->keepFromFailureTransport($event);
@@ -72,7 +71,7 @@ final readonly class RetryAfterPlan implements EventSubscriberInterface
         }
         $this->logger->warning(
             'processing of event {event} {messaging.message.id} failed in attempt {attempt}; '
-            . 'attempt {next_attempt} in {retry_in_ms} ms: {exception.message}',
+            . 'attempt {next_attempt} in {retry_in_ms} ms',
             ['event.name' => 'messaging.retry_scheduled', 'next_attempt' => $next, 'retry_in_ms' => $waitMs] + $context,
         );
         $event->setForRetry();
@@ -94,7 +93,12 @@ final readonly class RetryAfterPlan implements EventSubscriberInterface
         return $transport instanceof RegistryTransport ? $transport : null;
     }
 
-    /** @return array<string, int|string> what a log line about the failed event names — never its content */
+    /**
+     * What a log line about the failed event names — never its content; the cause under the PSR-3 key `exception`
+     * (LogContractFormatter puts it into the exception fields of the log contract).
+     *
+     * @return array<string, int|string|Throwable>
+     */
     private static function context(ReceivedEventStamp $received, Throwable $error): array
     {
         $cause = $error instanceof WrappedExceptionsInterface
@@ -106,8 +110,7 @@ final readonly class RetryAfterPlan implements EventSubscriberInterface
             'messaging.message.id' => $received->id,
             'messaging.destination.name' => $received->queue,
             'attempt' => $received->attempt,
-            'exception.type' => $cause::class,
-            'exception.message' => $cause->getMessage(),
+            'exception' => $cause,
         ];
     }
 
