@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0 — 2026-12-20
+
+- Dev-Container, Image, Wegwerf-Broker, Netz, setup-Image und Builder tragen die Kennung des Clones im Namen
+  (`php-service-kit-<kennung>-…`, Kennung: 8 Zeichen sha256 über den Pfad des Clones; `make test-namen`). Zwei Clones auf
+  einem Host teilen nichts mehr (Vorhaben 044 der Workbench). Werte von der Befehlszeile gehen weiter vor. Der composer-Cache (`php-service-kit-composer`) bleibt je Kit geteilt.
+
+### Umstieg
+Einmalig die Reste unter den alten festen Namen entfernen (fehlt einer, überspringen):
+
+```sh
+docker rm -f php-service-kit-dev php-service-kit-rabbitmq
+docker network rm php-service-kit-messaging
+docker rmi php-service-kit-build php-service-kit-rabbitmq-setup:v0.6.0
+docker buildx rm bau-php-service-kit
+```
+
+Wird ein Clone verschoben, ändert sich seine Kennung; die alten Reste findet `docker ps -a --filter name=php-service-kit-`.
+
 ## 0.3.0 — 2026-12-20
 
 - Observability (my-entertainment, Vorhaben 071): Monolog-Formatter `Observability\LogContractFormatter` nach dem

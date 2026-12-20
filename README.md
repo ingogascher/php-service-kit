@@ -111,6 +111,7 @@ Alles läuft im Dev-Container (`make dev-up` baut ihn, `make dev-down` entfernt 
 | `make quality` | komplettes Gate: cs → audit → tests — vor jedem Push und jedem Tag |
 | `make quality-ci` | dasselbe Gate wie in der CI: veraltete Abhängigkeiten warnen nur |
 | `make cs-fast` | schnelle Prüfung ohne Typprüfung und Tests (lint, complexity, duplication) |
+| `make test-namen` | Namen je Clone: alles, was `make` anlegt, trägt die Kennung des Clones (ohne Container) |
 | `make format` | Coding-Standard korrigieren (phpcbf) |
 | `make help` | alle Ziele |
 

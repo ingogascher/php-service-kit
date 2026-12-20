@@ -7,8 +7,12 @@
 # Jeder composer- und php-Aufruf und jede Prüfung läuft im Dev-Container (`dev-up`), nie mit lokalem PHP. Vorbild:
 # entity-api in my-entertainment, verkleinert auf ein Bundle ohne App — keine Datenbank, kein Laufzeit-Image.
 
-DEV_IMAGE       := php-service-kit-build
-DEV_CONTAINER   := php-service-kit-dev
+# Alle Namen tragen die Kennung dieses Clones (Pfad des Verzeichnisses): zwei Clones teilen keinen Container, kein
+# Image, kein Netz und keinen Builder; der Paket-Cache bleibt je Kit geteilt. Werte von der Befehlszeile gehen vor.
+KENNUNG := $(shell printf %s "$(CURDIR)" | sha256sum | cut -c1-8)
+PREFIX  := php-service-kit-$(KENNUNG)
+DEV_IMAGE       := $(PREFIX)-build
+DEV_CONTAINER   := $(PREFIX)-dev
 COMPOSER_VOLUME := php-service-kit-composer
 DEV_EXEC        := docker exec $(DEV_CONTAINER)
 COMPOSER        := $(DEV_EXEC) composer
@@ -16,7 +20,7 @@ COMPOSER        := $(DEV_EXEC) composer
 # Image-Builds nutzen nie den Docker-Build-Cache: er wird vor dem Build geleert und danach wieder — auch wenn der
 # Build scheitert; es zählt dessen Exit-Code. Gebaut wird im eigenen Builder (Speicherlimit BUILDER_MEMORY), geleert
 # nur dieser — nie der Standard-Builder „default“ von Docker. --pull: das Basis-Image immer frisch.
-BUILDER        ?= bau-php-service-kit
+BUILDER        ?= $(PREFIX)-bau
 BUILDER_MEMORY ?= 4g
 DEV_MEMORY     ?= 2g
 ENSURE_BUILDER := docker buildx inspect $(BUILDER) >/dev/null 2>&1 \
@@ -39,11 +43,11 @@ COVERAGE_DIR := var/coverage
 # Der Wegwerf-Broker von test-integration: RabbitMQ in der Version des Stacks, Aufbau mit rabbitmq-setup aus
 # go-service-kit in der Version, die my-entertainment nutzt (Vorhaben 070).
 BROKER_IMAGE   := rabbitmq:4.4.1-management
-BROKER         := php-service-kit-rabbitmq
-BROKER_NETWORK := php-service-kit-messaging
+BROKER         := $(PREFIX)-rabbitmq
+BROKER_NETWORK := $(PREFIX)-messaging
 BROKER_MEMORY  ?= 512m
 TEST_REGISTRY  := tests/Integration/Messaging/registry
-SETUP_IMAGE    ?= php-service-kit-rabbitmq-setup:v0.6.0
+SETUP_IMAGE    ?= $(PREFIX)-rabbitmq-setup:v0.6.0
 SETUP_SOURCE   := https://github.com/ingogascher/go-service-kit.git\#v0.6.0
 
 entfaellt = @echo "  $@: entfällt — $(1)"
