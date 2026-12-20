@@ -7,11 +7,7 @@ namespace Ingogascher\PhpServiceKit\Tests\Integration\Messaging;
 use Ingogascher\PhpServiceKit\Messaging\EventDecoder;
 use Ingogascher\PhpServiceKit\Messaging\ReceivedEvent;
 use Ingogascher\PhpServiceKit\Messaging\UnreadableEventException;
-use JsonSchema\Constraints\Constraint;
-use JsonSchema\Constraints\Drafts\Draft2019\Draft2019Constraint;
-use JsonSchema\Constraints\Factory;
-use JsonSchema\DraftIdentifiers;
-use JsonSchema\Validator;
+use Ingogascher\PhpServiceKit\Tests\JsonSchemaCheck;
 use Override;
 use RuntimeException;
 
@@ -26,13 +22,8 @@ final readonly class TestEventDecoder implements EventDecoder
     public function decode(ReceivedEvent $event): object
     {
         $payload = $event->payload();
-        $factory = new Factory(checkMode: Constraint::CHECK_MODE_STRICT);
-        $factory->setConstraintClass('draft2020-12', Draft2019Constraint::class);
-        $factory->setDefaultDialect(DraftIdentifiers::DRAFT_2020_12);
-        $validator = new Validator($factory);
         $schema = 'file://' . $this->schemaDirectory . '/' . $event->name . '.schema.json';
-        $validator->validate($payload, (object) ['$ref' => $schema]);
-        if (!$validator->isValid()) {
+        if (JsonSchemaCheck::violations($payload, $schema) !== []) {
             throw new UnreadableEventException('the event does not follow its schema');
         }
         /** @var object{marker: string, behaviour: string} $payload */
