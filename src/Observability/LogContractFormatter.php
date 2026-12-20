@@ -68,7 +68,7 @@ final readonly class LogContractFormatter implements FormatterInterface
         $fields = new ContextFields([...$context, ...$record->extra], self::OWN_FIELDS);
         $entry += $fields->fields();
         $logger = mb_substr($record->channel, 0, self::MAX_LOGGER);
-        $entry['attributes'] = ['logger.name' => $logger] + $fields->attributes();
+        $entry['attributes'] = $fields->attributes(['logger.name' => $logger]);
 
         return json_encode($entry, self::JSON) . "\n";
     }

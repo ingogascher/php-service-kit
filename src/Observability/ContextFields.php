@@ -64,17 +64,21 @@ final class ContextFields
         return $this->fields;
     }
 
-    /** @return array<string, scalar> at most 64, log.dropped_attributes included */
-    public function attributes(): array
+    /**
+     * @param array<string, scalar> $own attributes the formatter sets itself (logger.name); they come first and count
+     *
+     * @return array<string, scalar> at most 64, the own attributes and log.dropped_attributes included
+     */
+    public function attributes(array $own): array
     {
+        $room = self::MAX_ATTRIBUTES - count($own);
         $attributes = $this->attributes;
-        if ($this->dropped > 0 || count($attributes) > self::MAX_ATTRIBUTES) {
-            $room = self::MAX_ATTRIBUTES - 1;
-            $attributes = array_slice($attributes, 0, $room, true);
+        if ($this->dropped > 0 || count($attributes) > $room) {
+            $attributes = array_slice($attributes, 0, $room - 1, true);
             $attributes[self::DROPPED] = $this->dropped + count($this->attributes) - count($attributes);
         }
 
-        return $attributes;
+        return $own + $attributes;
     }
 
     private function add(string $name, mixed $value): void
