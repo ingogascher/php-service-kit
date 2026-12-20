@@ -8,6 +8,8 @@
     "require": {
         "php": ">=8.5.12",
         "ext-amqp": "*",
+        "monolog/monolog": "^3",
+        "open-telemetry/api": "^1",
         "psr/log": "^3.0",
         "symfony/amqp-messenger": "8.2.*",
         "symfony/config": "8.2.*",
@@ -19,6 +21,7 @@
     "require-dev": {
         "dealerdirect/phpcodesniffer-composer-installer": "^1.2.1",
         "justinrainbow/json-schema": "^6.16",
+        "open-telemetry/sdk": "^1",
         "phpmd/phpmd": "^3.0",
         "phpstan/phpstan": "^2.4.0",
         "phpunit/phpunit": "^13.5.4",

@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "logs/log-entry.v1.schema.json",
+  "title": "log-entry.v1",
+  "description": "Ein Log-Eintrag eines eigenen Services: genau eine JSON-Zeile auf stdout. Der Collector liest sie aus den Docker-Logs und gibt sie an Loki weiter. Feldnamen nach den OpenTelemetry Semantic Conventions (Stufen nach dem OTel Logs Data Model), damit sie ohne Umbenennen zu Collector, Loki und Tempo passen. Service-Eigenes gehört in `attributes`, nie auf die oberste Ebene. Nie in einen Eintrag: Passwörter, Tokens, Schlüssel, E-Mail-Adressen, Namen, Telefonnummern, Query-Strings.",
+  "type": "object",
+  "required": [
+    "timestamp",
+    "severity_text",
+    "severity_number",
+    "message",
+    "service.name",
+    "service.version",
+    "deployment.environment.name"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "timestamp": {
+      "description": "Zeitpunkt des Ereignisses, RFC 3339 in UTC (`Z`) mit mindestens Millisekunden.",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3,9}Z$"
+    },
+    "severity_text": {
+      "description": "Stufe als Text; passt zur Zahl (siehe allOf).",
+      "enum": ["TRACE", "DEBUG", "INFO", "WARN", "ERROR", "FATAL"]
+    },
+    "severity_number": {
+      "description": "Stufe als Zahl nach OTel: TRACE 1–4, DEBUG 5–8, INFO 9–12, WARN 13–16, ERROR 17–20, FATAL 21–24. Üblich ist der erste Wert des Bereichs.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 24
+    },
+    "message": {
+      "description": "Die Meldung, für Menschen lesbar. Variable Werte zusätzlich als eigene Felder bzw. in `attributes`, damit man nach ihnen suchen kann.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 16384
+    },
+    "service.name": {
+      "description": "Der Service, wie er im Projekt heißt (Compose-Service ohne Suffix), z. B. `user-data-service`.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,62}$"
+    },
+    "service.version": {
+      "description": "Version des laufenden Builds: Release-Tag oder Commit.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "service.instance.id": {
+      "description": "Die Instanz, wenn ein Service mehrfach läuft (Hostname bzw. Container-ID).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "deployment.environment.name": {
+      "description": "Umgebung, in der der Service läuft.",
+      "enum": ["dev", "test", "staging", "prod"]
+    },
+    "event.name": {
+      "description": "Feste Kennung der Art des Ereignisses, zum Zählen und für Alarme, z. B. `user.login_failed`. Ändert sich nie mit der Meldung.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
+      "maxLength": 128
+    },
+    "trace_id": {
+      "description": "W3C-Trace-ID des laufenden Traces (32 Hex-Zeichen, klein): verknüpft den Eintrag mit dem Trace in Tempo.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$",
+      "not": { "const": "00000000000000000000000000000000" }
+    },
+    "span_id": {
+      "description": "W3C-Span-ID des laufenden Spans (16 Hex-Zeichen, klein); nur mit `trace_id`.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$",
+      "not": { "const": "0000000000000000" }
+    },
+    "trace_flags": {
+      "description": "W3C-Trace-Flags als 2 Hex-Zeichen (`01` = gesampelt); nur mit `trace_id`.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{2}$"
+    },
+    "exception.type": {
+      "description": "Typ der Exception, voll qualifiziert, z. B. `psycopg.OperationalError`.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "exception.message": {
+      "description": "Meldung der Exception.",
+      "type": "string",
+      "maxLength": 16384
+    },
+    "exception.stacktrace": {
+      "description": "Stack Trace in der natürlichen Form der Sprache, Zeilen mit `\\n` getrennt, verkettete Ursachen eingeschlossen.",
+      "type": "string",
+      "maxLength": 65536
+    },
+    "code.function.name": {
+      "description": "Voll qualifizierte Funktion bzw. Methode, die den Eintrag schreibt.",
+      "type": "string",
+      "maxLength": 512
+    },
+    "code.file.path": {
+      "description": "Quelldatei, relativ zur Wurzel des Repos.",
+      "type": "string",
+      "maxLength": 512
+    },
+    "code.line.number": {
+      "description": "Zeile in der Quelldatei.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "thread.name": {
+      "description": "Thread, Task oder Coroutine, die den Eintrag schreibt.",
+      "type": "string",
+      "maxLength": 128
+    },
+    "http.request.method": {
+      "description": "HTTP-Methode des Requests, der gerade bearbeitet wird.",
+      "enum": ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "CONNECT", "TRACE", "_OTHER"]
+    },
+    "http.route": {
+      "description": "Route mit Platzhaltern, nicht der echte Pfad, z. B. `/users/{id}` — bleibt suchbar und enthält keine IDs.",
+      "type": "string",
+      "pattern": "^/",
+      "maxLength": 512
+    },
+    "url.path": {
+      "description": "Echter Pfad ohne Query-String und Fragment.",
+      "type": "string",
+      "pattern": "^/[^?#]*$",
+      "maxLength": 2048
+    },
+    "http.response.status_code": {
+      "description": "HTTP-Status der Antwort.",
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 599
+    },
+    "messaging.message.id": {
+      "description": "ID der Nachricht (Event), die gerade gesendet oder verarbeitet wird.",
+      "type": "string",
+      "maxLength": 256
+    },
+    "messaging.destination.name": {
+      "description": "Exchange bzw. Queue der Nachricht.",
+      "type": "string",
+      "maxLength": 256
+    },
+    "user.id": {
+      "description": "Pseudonyme ID des Nutzers (z. B. die interne UUID) — nie E-Mail-Adresse, Name oder Login.",
+      "type": "string",
+      "maxLength": 128
+    },
+    "attributes": {
+      "description": "Service-eigene Felder, flach: Schlüssel klein mit Punkten, Werte Text, Zahl, Wahrheitswert oder eine Liste davon.",
+      "type": "object",
+      "maxProperties": 64,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$", "maxLength": 128 },
+      "additionalProperties": {
+        "anyOf": [
+          { "type": ["string", "number", "boolean"] },
+          { "type": "array", "maxItems": 64, "items": { "type": ["string", "number", "boolean"] } }
+        ]
+      }
+    }
+  },
+  "dependentRequired": {
+    "span_id": ["trace_id"],
+    "trace_flags": ["trace_id"],
+    "exception.message": ["exception.type"],
+    "exception.stacktrace": ["exception.type"]
+  },
+  "allOf": [
+    { "if": { "properties": { "severity_text": { "const": "TRACE" } } }, "then": { "properties": { "severity_number": { "minimum": 1, "maximum": 4 } } } },
+    { "if": { "properties": { "severity_text": { "const": "DEBUG" } } }, "then": { "properties": { "severity_number": { "minimum": 5, "maximum": 8 } } } },
+    { "if": { "properties": { "severity_text": { "const": "INFO" } } }, "then": { "properties": { "severity_number": { "minimum": 9, "maximum": 12 } } } },
+    { "if": { "properties": { "severity_text": { "const": "WARN" } } }, "then": { "properties": { "severity_number": { "minimum": 13, "maximum": 16 } } } },
+    { "if": { "properties": { "severity_text": { "const": "ERROR" } } }, "then": { "properties": { "severity_number": { "minimum": 17, "maximum": 20 } } } },
+    { "if": { "properties": { "severity_text": { "const": "FATAL" } } }, "then": { "properties": { "severity_number": { "minimum": 21, "maximum": 24 } } } }
+  ]
+}
