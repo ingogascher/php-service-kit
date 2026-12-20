@@ -8,6 +8,7 @@
     "require": {
         "php": ">=8.5.12",
         "ext-amqp": "*",
+        "ext-mbstring": "*",
         "monolog/monolog": "^3",
         "open-telemetry/api": "^1",
         "psr/log": "^3.0",
