@@ -1,6 +1,6 @@
 # Changelog
 
-## Unveröffentlicht
+## 0.3.0 — 2026-12-20
 
 - Observability (my-entertainment, Vorhaben 071): Monolog-Formatter `Observability\LogContractFormatter` nach dem
   Log-Vertrag `log-entry.v1` — Herkunft aus `OTEL_SERVICE_NAME`/`OTEL_RESOURCE_ATTRIBUTES`, Trace des laufenden Spans,
