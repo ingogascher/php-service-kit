@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Ingogascher\PhpServiceKit;
 
 use Ingogascher\PhpServiceKit\Messaging\BuiltInRetryOutsideTheRegistry;
+use Ingogascher\PhpServiceKit\Messaging\ReceivedEventTrace;
 use Ingogascher\PhpServiceKit\Messaging\RegistryTransportFactory;
 use Ingogascher\PhpServiceKit\Messaging\RetryAfterPlan;
 use Ingogascher\PhpServiceKit\Messaging\RetryPlan;
+use Ingogascher\PhpServiceKit\Observability\LogContractFormatter;
 use Override;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
@@ -19,7 +21,8 @@ use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 
 /**
  * Das Bundle des Kits: ein Service bindet es in config/bundles.php ein. `php_service_kit.messaging` schaltet das
- * Messaging ein — Events nach der Registry über RabbitMQ (README, *Messaging*).
+ * Messaging ein — Events nach der Registry über RabbitMQ, der Trace einer Nachricht läuft im Worker weiter (README,
+ * *Messaging*). Der Formatter `LogContractFormatter` für Monolog steht immer bereit (README, *Observability*).
  */
 final class PhpServiceKitBundle extends AbstractBundle
 {
@@ -90,6 +93,8 @@ final class PhpServiceKitBundle extends AbstractBundle
     #[Override]
     public function loadExtension(array $config, ContainerConfigurator $configurator, ContainerBuilder $container): void
     {
+        $container->register(LogContractFormatter::class, LogContractFormatter::class);
+
         /**
          * @var array{enabled: bool, subscriptions: array<string, string>, prefetch: int, reconnect_interval_ms: int,
          *     retry: array{first_wait_ms: int, attempts: int}, confirm_timeout: float} $messaging
@@ -122,6 +127,9 @@ final class PhpServiceKitBundle extends AbstractBundle
             ->setArguments([new Reference('messenger.receiver_locator'), new Reference(RetryPlan::class), $logger])
             ->addTag('kernel.event_subscriber')
             ->addTag('monolog.logger', ['channel' => 'messaging']);
+
+        $container->register(ReceivedEventTrace::class, ReceivedEventTrace::class)
+            ->addTag('kernel.event_subscriber');
 
         $container->register(BuiltInRetryOutsideTheRegistry::class, BuiltInRetryOutsideTheRegistry::class)
             ->setDecoratedService(

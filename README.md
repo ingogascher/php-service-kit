@@ -2,10 +2,10 @@
 
 Symfony-Bundle `ingogascher/php-service-kit` mit den Bausteinen der PHP-Services aus den Microservice-Projekten von
 `my-claude-template` — das PHP-Gegenstück zu `go-service-kit`. Das Bundle `Ingogascher\PhpServiceKit\PhpServiceKitBundle`
-bringt Messaging (Events über RabbitMQ nach der Registry eines Vertrags-Repos, Abschnitt *Messaging*); geplant ist
-Observability (OpenTelemetry). Lizenz: MIT (`LICENSE`).
+bringt Messaging (Events über RabbitMQ nach der Registry eines Vertrags-Repos, Abschnitt *Messaging*) und
+Observability (Logzeilen nach dem Log-Vertrag, Trace über RabbitMQ; Abschnitt *Observability*). Lizenz: MIT (`LICENSE`).
 
-PHP ≥ 8.5.12 mit `ext-amqp`, Symfony 8.2.
+PHP ≥ 8.5.12 mit `ext-amqp` und `ext-mbstring`, Symfony 8.2, Monolog 3, OpenTelemetry-API 1.
 
 ## Einbinden
 
@@ -44,6 +44,7 @@ an und darf es auch nicht. Das Kit bringt dazu einen Transport für Symfony Mess
 | Wiederholung | nach dem Plan (Standard 5 Versuche, Pausen 30 s, 1, 2, 4 min): das unveränderte Event mit `x-attempt` an `events.retry` in die Warte-Queue `<service>.<event>.wait.<n>`; nach dem letzten Versuch oder sofort, wenn es unlesbar oder schemawidrig ist (`UnreadableEventException`), lehnt der Worker es ab und RabbitMQ legt es in `<service>.<event>.dlq` |
 | Senden | eine Nachricht, die `PublishableEvent` umsetzt (z. B. `Event::create($name, $payload)`), an den Exchange `events`: Routing-Key und `type` = Name, `message_id`, `timestamp`, persistent; der Aufrufer erhält einen Fehler, wenn RabbitMQ nicht bestätigt (Publisher Confirms) — keine Outbox |
 | Verbindung | geht sie verloren, verbindet der Worker sich nach `reconnect_interval_ms` neu; jeder gescheiterte Versuch ist eine Logzeile (`event.name` = `messaging.connection_failed`) |
+| Trace | der Worker verarbeitet jedes Event in einem Span `process <event>` (Art consumer); sein Elternteil ist der W3C-Trace-Kontext aus dem Header `traceparent` der Nachricht, ohne Header beginnt ein neuer Trace. Der Span reicht vom Empfang bis der Worker wieder in seiner Schleife ist (Handler, Bestätigung, Wiederholung); ein gescheiterter Handler setzt ihn auf Fehler, ohne den Text der Ausnahme |
 | Log | Zeilen zu Versand, Wiederholung und Fehler-Warteschlange nennen Name und Kennung des Events, nie seinen Inhalt |
 
 Einschalten (Beispiel einer `config/packages/messenger.yaml` bzw. `php_service_kit.yaml`):
@@ -70,6 +71,36 @@ legt für ihn nichts an. Mit eingeschaltetem Messaging setzt das Bundle `messeng
 ein Event, das RabbitMQ nach einer abgebrochenen Verbindung erneut zustellt, wird normal verarbeitet; eine Schleife
 beendet die Zustellgrenze der Queue (`x-delivery-limit`) in der DLQ. Die Einstellung gilt für alle Transporte der App; ein Service kann sie in seiner `messenger.yaml` überschreiben, dann lehnt Messenger solche Events wieder ab. Ein `EventDecoder` prüft das Event gegen sein Schema und wirft sonst `UnreadableEventException`;
 `ReceivedEvent::payload()` liefert den Body als JSON-Objekt.
+
+## Observability
+
+Logzeilen nach dem Log-Vertrag `log-entry.v1` (`schemas/logs/` im Vertrags-Repo eines Projekts, Vorlage im Template
+`my-claude-template`, `web-microservices/vertrags-vorlage`): je Eintrag eine JSON-Zeile. Der Formatter
+`Ingogascher\PhpServiceKit\Observability\LogContractFormatter` für Monolog steht als Service bereit:
+
+```yaml
+# config/packages/monolog.yaml
+monolog:
+    handlers:
+        main:
+            type: stream
+            path: 'php://stdout'
+            level: info
+            formatter: Ingogascher\PhpServiceKit\Observability\LogContractFormatter
+```
+
+| Feld | Woher |
+|---|---|
+| `service.name`, `service.version`, `deployment.environment.name` | `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES` (`service.version=…,deployment.environment.name=…`); ohne sie `unknown-service` und `dev` |
+| `trace_id`, `span_id`, `trace_flags` | der laufende Span (OpenTelemetry-API) |
+| `exception.type`, `exception.message`, `exception.stacktrace` | eine Ausnahme im Kontext-Schlüssel `exception` |
+| `event.name`, `messaging.message.id`, `messaging.destination.name`, `user.id`, `http.*`, `url.path`, `service.instance.id`, `code.file.path` | gleichnamige Schlüssel im Kontext, wenn ihr Wert den Typ des Vertrags hat |
+| `attributes` | `logger.name` (der Kanal), alle übrigen Schlüssel aus Kontext und `extra` — Text, Zahl, Wahrheitswert, anderes als JSON-Text; ein Name gegen das Muster des Vertrags wird verworfen und in `log.dropped_attributes` gezählt |
+
+Platzhalter wie `{event}` in der Meldung füllt Monologs `PsrLogMessageProcessor` (in MonologBundle Standard). Den
+Trace über RabbitMQ setzt der Worker des Messaging fort (Tabelle oben). Spans aufzeichnen und senden kann der Service
+erst mit dem OpenTelemetry-SDK (Extension `opentelemetry`, Pakete `open-telemetry/sdk` und ein Exporter); ohne SDK
+bleiben die Spans des Kits ohne Wirkung.
 
 ## Quality Gate
 

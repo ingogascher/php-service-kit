@@ -1,5 +1,18 @@
 # Changelog
 
+## Unveröffentlicht
+
+- Observability (my-entertainment, Vorhaben 071): Monolog-Formatter `Observability\LogContractFormatter` nach dem
+  Log-Vertrag `log-entry.v1` — Herkunft aus `OTEL_SERVICE_NAME`/`OTEL_RESOURCE_ATTRIBUTES`, Trace des laufenden Spans,
+  Ausnahme in den Feldern des Vertrags; vom Bundle als Service registriert.
+- Messaging: der Worker verarbeitet ein Event in einem Span `process <event>`, dessen Elternteil der `traceparent` der
+  Nachricht ist; ohne Header ein neuer Trace.
+- Tests prüfen gegen eine Kopie des Log-Vertrags aus der Vertrags-Vorlage von `my-claude-template` (v2.17.0).
+
+### Umstieg
+
+- Neu in `require`: `monolog/monolog` ^3, `open-telemetry/api` ^1, `ext-mbstring`.
+
 ## 0.2.1 — 2026-12-20
 
 - Dev-Container (`Dockerfile`): das Aktualisieren der Systempakete ist wieder die erste Anweisung nach `FROM`; die
