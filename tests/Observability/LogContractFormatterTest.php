@@ -52,10 +52,16 @@ final class LogContractFormatterTest extends TestCase
             null,
             ['exception.type' => RuntimeException::class],
         ];
+        yield 'a line with more context keys than the contract allows attributes' => [
+            self::record('Projected entity {id}', context: self::contextKeys(70)),
+            null,
+            [],
+        ];
     }
 
     /**
-     * my-entertainment 071 TC-006: without and within a span and with an exception, each line follows the contract.
+     * my-entertainment 071 TC-006: without and within a span, with an exception and with more context keys than the
+     * contract allows attributes (maxProperties, logger.name included), each line follows the contract.
      *
      * @param array<string, string> $expected fields the line must hold
      */
@@ -83,6 +89,14 @@ final class LogContractFormatterTest extends TestCase
         foreach ($expected as $field => $value) {
             self::assertSame($value, $fields[$field] ?? null, $field);
         }
+    }
+
+    /** @return array<string, int> as many context keys key_1, key_2 … as asked for */
+    private static function contextKeys(int $count): array
+    {
+        $numbers = range(1, $count);
+
+        return array_combine(array_map(static fn (int $number): string => 'key_' . $number, $numbers), $numbers);
     }
 
     /** @param array<string, mixed> $context */
