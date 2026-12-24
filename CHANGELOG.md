@@ -2,7 +2,7 @@
 
 ## 0.4.1 — 2026-12-25
 
-Nur Doku (Vorhaben 053 der Workbench), README: Der Worker braucht `pcntl`, um auf SIGTERM geordnet zu enden; mit welchen
+Doku und Entwicklungswerkzeuge (phpunit 13.5.5, psalm 7.51.0, phpstan) (Vorhaben 053 der Workbench), README: Der Worker braucht `pcntl`, um auf SIGTERM geordnet zu enden; mit welchen
 `OTEL_BSP_*` die Spans erst nach der Antwort gesendet werden.
 
 ## 0.4.0 — 2026-12-20
