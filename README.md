@@ -72,6 +72,13 @@ ein Event, das RabbitMQ nach einer abgebrochenen Verbindung erneut zustellt, wir
 beendet die Zustellgrenze der Queue (`x-delivery-limit`) in der DLQ. Die Einstellung gilt für alle Transporte der App; ein Service kann sie in seiner `messenger.yaml` überschreiben, dann lehnt Messenger solche Events wieder ab. Ein `EventDecoder` prüft das Event gegen sein Schema und wirft sonst `UnreadableEventException`;
 `ReceivedEvent::payload()` liefert den Body als JSON-Objekt.
 
+**Beenden:** Der Worker beendet sich auf SIGTERM (`docker stop`, Deploy) erst, wenn das laufende Event fertig ist —
+aber nur mit der PHP-Erweiterung `pcntl`. Sie fehlt in den offiziellen PHP-Images; ohne sie überhört der Worker das
+Signal, Docker beendet ihn nach 10 s hart, und RabbitMQ stellt das Event erneut zu. Im Dockerfile des Service:
+`RUN docker-php-ext-install pcntl`. Der Worker muss das Signal selbst bekommen, also als Exec-Form ohne Shell:
+`CMD ["bin/console", "messenger:consume", "events"]`. Dauert ein Handler länger als 10 s, im Compose
+`stop_grace_period` höher setzen.
+
 ## Observability
 
 Logzeilen nach dem Log-Vertrag `log-entry.v1` (`schemas/logs/` im Vertrags-Repo eines Projekts, Vorlage im Template
@@ -101,6 +108,23 @@ Platzhalter wie `{event}` in der Meldung füllt Monologs `PsrLogMessageProcessor
 Trace über RabbitMQ setzt der Worker des Messaging fort (Tabelle oben). Spans aufzeichnen und senden kann der Service
 erst mit dem OpenTelemetry-SDK (Extension `opentelemetry`, Pakete `open-telemetry/sdk` und ein Exporter); ohne SDK
 bleiben die Spans des Kits ohne Wirkung.
+
+### Versand der Spans nach der Antwort
+
+Das SDK sendet in der Anfrage, sobald ein Bündel voll ist (Vorgabe 512 Spans) oder beim Ende eines Spans die Wartezeit um
+ist (5 s); der Benutzer wartet dann mit, bei einem langsamen Collector bis zu dessen Zeitgrenze. Listen mit vielen
+Datenbankabfragen erreichen das leicht. Für den Web-Container deshalb:
+
+```yaml
+environment:
+  OTEL_BSP_MAX_QUEUE_SIZE: 2048
+  OTEL_BSP_MAX_EXPORT_BATCH_SIZE: 2048   # so groß wie die Warteschlange
+  OTEL_BSP_SCHEDULE_DELAY: 60000         # Millisekunden, länger als die längste Anfrage
+```
+
+Gesendet wird dann am Ende des Requests; unter PHP-FPM hat Symfony die Antwort da schon abgeschickt. Die Grenze: Erzeugt
+eine Anfrage mehr Spans, als die Warteschlange fasst, oder dauert sie länger als die Wartezeit, sendet das SDK wieder
+mittendrin. Ein Worker, der dauerhaft läuft, behält die Vorgaben: Dort wartet niemand auf eine Antwort.
 
 ## Quality Gate
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1 — 2026-12-25
+
+Nur Doku (Vorhaben 053 der Workbench), README: Der Worker braucht `pcntl`, um auf SIGTERM geordnet zu enden; mit welchen
+`OTEL_BSP_*` die Spans erst nach der Antwort gesendet werden.
+
 ## 0.4.0 — 2026-12-20
 
 - Dev-Container, Image, Wegwerf-Broker, Netz, setup-Image und Builder tragen die Kennung des Clones im Namen
