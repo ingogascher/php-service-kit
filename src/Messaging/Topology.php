@@ -20,6 +20,9 @@ final class Topology
     /** The header that counts the attempts of a consumer on a retried event. */
     public const string ATTEMPT_HEADER = 'x-attempt';
 
+    /** The header a consumer notes the sender in on a retried event: RabbitMQ accepts only itself as its user_id. */
+    public const string SENDER_HEADER = 'x-sender';
+
     /** The queue of a consumer for one event: <service>.<event>. */
     public static function queue(string $service, string $event): string
     {

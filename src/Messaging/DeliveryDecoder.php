@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ingogascher\PhpServiceKit\Messaging;
 
+use AMQPEnvelope;
 use DateTimeImmutable;
 use LogicException;
 use Psr\Container\ContainerInterface;
@@ -69,9 +70,24 @@ final readonly class DeliveryDecoder
         }
         $stamps = array_merge(...array_values($delivery->all()));
 
-        $stamps[] = new ReceivedEventStamp($event, $received->id, $received->attempt, $queue);
+        $stamps[] = new ReceivedEventStamp($event, $received->id, $received->attempt, $queue, self::senderOf($amqp));
 
         return new Envelope($message, $stamps);
+    }
+
+    /**
+     * The service that sent the event: the user_id of the message, which RabbitMQ checks against the user of the
+     * connection, for a retry the header the consumer noted it in; null when the message names none.
+     */
+    private static function senderOf(AMQPEnvelope $amqp): ?string
+    {
+        $userId = (string) $amqp->getUserId();
+        if ($userId !== '') {
+            return $userId;
+        }
+        $sender = $amqp->getHeaders()[Topology::SENDER_HEADER] ?? null;
+
+        return is_string($sender) ? $sender : null;
     }
 
     /**

@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace Ingogascher\PhpServiceKit\Messaging;
 
-use OpenTelemetry\API\Globals;
-use OpenTelemetry\API\Trace\Propagation\TraceContextPropagator;
 use OpenTelemetry\API\Trace\SpanInterface;
-use OpenTelemetry\API\Trace\SpanKind;
 use OpenTelemetry\API\Trace\StatusCode;
 use OpenTelemetry\API\Trace\TracerProviderInterface;
 use OpenTelemetry\Context\ScopeInterface;
@@ -22,15 +19,13 @@ use Symfony\Component\Messenger\Event\WorkerRunningEvent;
  * Continues the trace of a received event (rule: a trace never ends at a queue): from receiving it until the worker
  * is back in its loop — handlers, acknowledgement and retry included — the worker processes it in a span
  * `process <event>` whose parent is the W3C trace context of the message (header traceparent, as the senders of the
- * Go kit set it); without one the span begins a new trace. Only events of the kit's transport (ReceivedEventStamp).
- * The tracer comes from the OpenTelemetry API: without an SDK in the service the span records nothing.
+ * kits set it, a retry keeps it); without one the span begins a new trace. The span names the sender of the event.
+ * Only events of the kit's transport (ReceivedEventStamp).
  *
  * @internal
  */
 final class ReceivedEventTrace implements EventSubscriberInterface
 {
-    private const string TRACER = 'ingogascher/php-service-kit';
-
     /** Before the listeners of the service and of Messenger: their log lines about the event carry its trace. */
     private const int BEFORE_OTHER_LISTENERS = 200;
 
@@ -61,16 +56,7 @@ final class ReceivedEventTrace implements EventSubscriberInterface
         }
         $this->end();
         $headers = $envelope->last(AmqpReceivedStamp::class)?->getAmqpEnvelope()->getHeaders() ?? [];
-        $parent = TraceContextPropagator::getInstance()->extract($headers);
-        $this->span = ($this->tracerProvider ?? Globals::tracerProvider())->getTracer(self::TRACER)
-            ->spanBuilder('process ' . $event->event)
-            ->setParent($parent)
-            ->setSpanKind(SpanKind::KIND_CONSUMER)
-            ->setAttribute('messaging.system', 'rabbitmq')
-            ->setAttribute('messaging.destination.name', $event->queue)
-            ->setAttribute('messaging.message.id', $event->id)
-            ->setAttribute('messaging.rabbitmq.attempt', $event->attempt)
-            ->startSpan();
+        $this->span = EventSpan::startReceiving($event, $headers, $this->tracerProvider);
         $this->scope = $this->span->activate();
     }
 

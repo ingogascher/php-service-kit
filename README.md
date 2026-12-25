@@ -18,7 +18,7 @@ Das Paket liegt nicht auf Packagist; ein Service holt es per Composer direkt aus
         { "type": "vcs", "url": "https://github.com/ingogascher/php-service-kit.git" }
     ],
     "require": {
-        "ingogascher/php-service-kit": "^0.2"
+        "ingogascher/php-service-kit": "^0.5"
     }
 }
 ```
@@ -42,9 +42,9 @@ an und darf es auch nicht. Das Kit bringt dazu einen Transport für Symfony Mess
 | Empfangen | je abonniertem Event die Queue `<service>.<event>`, ein Dauer-Consumer mit höchstens `prefetch` (10) unbestätigten Events je Queue; Bestätigung erst, wenn der Handler fertig ist |
 | Zuordnung | über die Queue des Abonnements: ihr `EventDecoder` macht aus dem Body (JSON des Schemas) die Nachricht des Service — kein PHP-Klassenname im Header |
 | Wiederholung | nach dem Plan (Standard 5 Versuche, Pausen 30 s, 1, 2, 4 min): das unveränderte Event mit `x-attempt` an `events.retry` in die Warte-Queue `<service>.<event>.wait.<n>`; nach dem letzten Versuch oder sofort, wenn es unlesbar oder schemawidrig ist (`UnreadableEventException`), lehnt der Worker es ab und RabbitMQ legt es in `<service>.<event>.dlq` |
-| Senden | eine Nachricht, die `PublishableEvent` umsetzt (z. B. `Event::create($name, $payload)`), an den Exchange `events`: Routing-Key und `type` = Name, `message_id`, `timestamp`, persistent; der Aufrufer erhält einen Fehler, wenn RabbitMQ nicht bestätigt (Publisher Confirms) — keine Outbox |
+| Senden | eine Nachricht, die `PublishableEvent` umsetzt (z. B. `Event::create($name, $payload)`), an den Exchange `events`: Routing-Key und `type` = Name, `message_id`, `timestamp`, `user_id` = Service, persistent; der Aufrufer erhält einen Fehler, wenn RabbitMQ nicht bestätigt (Publisher Confirms) — keine Outbox |
 | Verbindung | geht sie verloren, verbindet der Worker sich nach `reconnect_interval_ms` neu; jeder gescheiterte Versuch ist eine Logzeile (`event.name` = `messaging.connection_failed`) |
-| Trace | der Worker verarbeitet jedes Event in einem Span `process <event>` (Art consumer); sein Elternteil ist der W3C-Trace-Kontext aus dem Header `traceparent` der Nachricht, ohne Header beginnt ein neuer Trace. Der Span reicht vom Empfang bis der Worker wieder in seiner Schleife ist (Handler, Bestätigung, Wiederholung); ein gescheiterter Handler setzt ihn auf Fehler, ohne den Text der Ausnahme. Die Fortsetzung beim Empfang unterstützt nur die sync-Strategie von Messenger ohne Batch-Handler (ein Span pro Worker) |
+| Trace | der Worker verarbeitet jedes Event in einem Span `process <event>` (Art consumer); sein Elternteil ist der W3C-Trace-Kontext aus dem Header `traceparent` der Nachricht, ohne Header beginnt ein neuer Trace. Das Senden ist ein Span `send <event>` (Art producer) im Trace der Anfrage oder des Handlers, in dem der Service sendet, ohne beides in einem neuen; jeder Empfang steht unter dem Senden. Den Sender nennt der Span des Empfangs im Attribut `messaging.sender`, aus der `user_id` der Nachricht, die RabbitMQ gegen den angemeldeten Benutzer prüft; fehlt sie, fehlt das Attribut. Ein erneuter Versuch behält Trace und Sender (Header `x-sender` in der Warte-Queue des Empfängers). Der Span des Empfangs reicht vom Empfang bis der Worker wieder in seiner Schleife ist (Handler, Bestätigung, Wiederholung); ein gescheiterter Handler setzt ihn auf Fehler, ohne den Text der Ausnahme. Die Fortsetzung beim Empfang unterstützt nur die sync-Strategie von Messenger ohne Batch-Handler (ein Span pro Worker) |
 | Log | Zeilen zu Versand, Wiederholung und Fehler-Warteschlange nennen Name und Kennung des Events, nie seinen Inhalt; die Zeilen zu Wiederholung und Fehler-Warteschlange tragen die Ursache im PSR-3-Schlüssel `exception` |
 
 Einschalten (Beispiel einer `config/packages/messenger.yaml` bzw. `php_service_kit.yaml`):

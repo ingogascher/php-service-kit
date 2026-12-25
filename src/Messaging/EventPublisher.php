@@ -6,6 +6,7 @@ namespace Ingogascher\PhpServiceKit\Messaging;
 
 use AMQPEnvelope;
 use AMQPException;
+use OpenTelemetry\API\Trace\StatusCode;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Bridge\Amqp\Transport\AmqpStamp;
 use Symfony\Component\Messenger\Bridge\Amqp\Transport\Connection;
@@ -38,7 +39,12 @@ final readonly class EventPublisher
     ) {
     }
 
-    /** @throws TransportException when RabbitMQ does not confirm the event; a log line names name and ID */
+    /**
+     * Sends the event in a span `send <event>` in the trace of the running request or handler, without one in a new
+     * trace; the header traceparent carries it to the receivers.
+     *
+     * @throws TransportException when RabbitMQ does not confirm the event; a log line names name and ID
+     */
     public function publish(PublishableEvent $event): void
     {
         $attributes = [
@@ -49,10 +55,12 @@ final readonly class EventPublisher
             'content_type' => self::CONTENT_TYPE,
             'user_id' => $this->service,
         ];
+        $span = EventSpan::startSending($event);
         try {
             $stamp = new AmqpStamp($event->eventName(), AMQP_NOPARAM, $attributes);
-            $this->events->publish($event->body(), [], 0, $stamp);
+            $this->events->publish($event->body(), EventSpan::headersOf($span), 0, $stamp);
         } catch (TransportException | AMQPException $e) {
+            $span->setStatus(StatusCode::STATUS_ERROR, $e::class);
             $this->logger->error('event {event} {messaging.message.id} not sent: {error}', [
                 'event.name' => 'messaging.publish_failed',
                 'event' => $event->eventName(),
@@ -62,11 +70,14 @@ final readonly class EventPublisher
             ]);
             $message = sprintf('event %s %s not sent: %s', $event->eventName(), $event->eventId(), $e->getMessage());
             throw new TransportException($message, 0, $e);
+        } finally {
+            $span->end();
         }
     }
 
     /**
-     * Hands the received event unchanged to the wait queue of the attempt, with x-attempt and the wait as expiration.
+     * Hands the received event unchanged to the wait queue of the attempt, with x-attempt, the wait as
+     * expiration and its sender in x-sender.
      *
      * @throws TransportException when RabbitMQ does not confirm it
      */
@@ -78,6 +89,9 @@ final readonly class EventPublisher
     ): void {
         $headers = array_diff_key($amqp->getHeaders(), array_flip(self::BROKER_HEADERS));
         $headers[Topology::ATTEMPT_HEADER] = $attempt;
+        if ($received->sender !== null) {
+            $headers[Topology::SENDER_HEADER] = $received->sender;
+        }
         $attributes = [
             'message_id' => $received->id,
             'type' => $received->event,

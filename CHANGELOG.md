@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.0 — 2026-12-25
+
+Events sind im Trace vom Senden bis zum Empfangen zu sehen, wie in `go-service-kit` v0.10.0 (Vorhaben 057 der Workbench).
+
+- Das Senden ist ein Span `send <event>` im Trace der Anfrage oder des Handlers, in dem der Service sendet, ohne beides in einem
+  neuen Trace. Die Nachricht trägt ihn im Header `traceparent`; der Empfang steht unter dem Senden (bisher begann er bei einem
+  Event aus einem PHP-Service einen eigenen Trace).
+- Der Span des Empfangs nennt den Sender im Attribut `messaging.sender`, auch bei einem erneuten Versuch (Header `x-sender` in
+  der Warte-Queue des Empfängers). `ReceivedEventStamp` hat dafür das neue, optionale Feld `sender`.
+
+### Umstieg
+
+Ein Service hebt in `composer.json` die Version auf `^0.5` (`^0.4` lässt 0.5.0 nicht zu). Am Code ist nichts zu tun. Aufgezeichnet
+wird nur mit dem OpenTelemetry-SDK im Service.
+
 ## 0.4.1 — 2026-12-25
 
 Doku und Entwicklungswerkzeuge (phpunit 13.5.5, psalm 7.51.0, phpstan) (Vorhaben 053 der Workbench), README: Der Worker braucht `pcntl`, um auf SIGTERM geordnet zu enden; mit welchen
