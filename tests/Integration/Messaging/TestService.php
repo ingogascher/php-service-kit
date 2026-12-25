@@ -11,40 +11,41 @@ use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
- * The service kit-test of one test: its kernel (MessagingKernel), its worker — in the test's process or in one of its
- * own — and what it leaves behind in a directory of the test: the lines of the test handler and the log.
+ * A service of one test (kit-test unless named): its kernel (MessagingKernel), its worker — in the test's process or in
+ * one of its own — and what it leaves behind in a directory of the test: the lines of the test handler and the log.
  */
 final class TestService
 {
     private const int SECONDS_TO_WAIT = 30;
 
+    /** @var array<string, string> what its kernel reads from the environment */
+    private readonly array $environment;
+
     private ?MessagingKernel $kernel = null;
     /** @var resource|null */
     private $worker = null;
 
-    public function __construct(private readonly string $directory, BrokerSettings $settings)
-    {
+    public function __construct(
+        private readonly string $directory,
+        BrokerSettings $settings,
+        string $service = BrokerSettings::SERVICE,
+    ) {
         if (!is_dir($directory) && !mkdir($directory, 0o777, true)) {
             throw new RuntimeException("cannot create $directory");
         }
         touch($this->file('log.jsonl'));
         touch($this->file('records.txt'));
-        foreach (
-            [
-                'KIT_TEST_DSN' => $settings->serviceDsn(),
-                'KIT_TEST_LOG' => $this->file('log.jsonl'),
-                'KIT_TEST_RECORDS' => $this->file('records.txt'),
-                'KIT_TEST_RELEASE' => $this->file('release'),
-            ] as $name => $value
-        ) {
-            putenv("$name=$value");
-            $_ENV[$name] = $value;
-            $_SERVER[$name] = $value;
-        }
+        $this->environment = [
+            'KIT_TEST_DSN' => $settings->serviceDsn($service),
+            'KIT_TEST_LOG' => $this->file('log.jsonl'),
+            'KIT_TEST_RECORDS' => $this->file('records.txt'),
+            'KIT_TEST_RELEASE' => $this->file('release'),
+        ];
     }
 
     public function bus(): MessageBusInterface
     {
+        $this->useEnvironment();
         /** @var MessageBusInterface $bus */
         $bus = $this->kernel()->getContainer()->get('test.service_container')->get('messenger.default_bus');
 
@@ -54,6 +55,7 @@ final class TestService
     /** Runs the worker in this process until it has handled the number of events (or half a minute passed). */
     public function consume(int $events): void
     {
+        $this->useEnvironment();
         $application = new Application($this->kernel());
         $application->setAutoExit(false);
         $application->run(new ArrayInput([
@@ -68,6 +70,7 @@ final class TestService
     /** Starts the worker in a process of its own (the test acts while the handler runs). */
     public function startWorker(): void
     {
+        $this->useEnvironment();
         $worker = proc_open(
             [PHP_BINARY, 'tests/Integration/Messaging/console.php', 'messenger:consume', MessagingKernel::TRANSPORT,
                 '--sleep=0.05', '--time-limit=60'],
@@ -131,6 +134,16 @@ final class TestService
     public function log(): TestLog
     {
         return new TestLog($this->file('log.jsonl'));
+    }
+
+    /** Makes the environment of this service the one of the process: a test may run several services in turn. */
+    private function useEnvironment(): void
+    {
+        foreach ($this->environment as $name => $value) {
+            putenv("$name=$value");
+            $_ENV[$name] = $value;
+            $_SERVER[$name] = $value;
+        }
     }
 
     private function kernel(): MessagingKernel

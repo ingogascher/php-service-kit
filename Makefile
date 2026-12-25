@@ -124,7 +124,7 @@ test-unit: dev-ensure ## Tests ohne Broker und Datenbank (schreibt die Abdeckung
 
 # Ein Wegwerf-RabbitMQ in einem eigenen Netz, Topologie und Benutzer wie im Stack: rabbitmq-setup aus go-service-kit
 # baut sie aus der Test-Registry (tests/Integration/Messaging/registry). Der Dev-Container tritt dem Netz bei, die Tests
-# melden sich als kit-test an (ohne Anlegerecht); Passwörter je Lauf zufällig. Broker und Netz gehen danach wieder weg,
+# melden sich als kit-test und kit-statistics an (ohne Anlegerecht); Passwörter je Lauf zufällig. Broker und Netz gehen danach wieder weg,
 # auch wenn die Tests scheitern — es zählt deren Exit-Code.
 test-integration: dev-ensure rabbitmq-setup-image ## Tests gegen einen Wegwerf-RabbitMQ mit der Topologie aus der Test-Registry
 	@admin=$$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n'); service=$$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n'); \
@@ -134,8 +134,8 @@ test-integration: dev-ensure rabbitmq-setup-image ## Tests gegen einen Wegwerf-R
 		--network-alias rabbitmq -e RABBITMQ_DEFAULT_USER=admin -e RABBITMQ_DEFAULT_PASS=$$admin $(BROKER_IMAGE) >/dev/null \
 	&& docker run --rm $(LABEL_DEV) --network $(BROKER_NETWORK) -v "$(CURDIR)/$(TEST_REGISTRY):/registry:ro" \
 		-e RABBITMQ_MANAGEMENT_URL=http://rabbitmq:15672 -e RABBITMQ_DEFAULT_USER=admin -e RABBITMQ_DEFAULT_PASS=$$admin \
-		-e EVENT_REGISTRY=/registry/event-registry.yaml -e RABBITMQ_STACK_SERVICES=kit-test \
-		-e KIT_TEST_RABBITMQ_PASSWORD=$$service -e RABBITMQ_SETUP_TIMEOUT=120s -e OTEL_SERVICE_NAME=rabbitmq-setup \
+		-e EVENT_REGISTRY=/registry/event-registry.yaml -e RABBITMQ_STACK_SERVICES="kit-test kit-statistics" \
+		-e KIT_TEST_RABBITMQ_PASSWORD=$$service -e KIT_STATISTICS_RABBITMQ_PASSWORD=$$service -e RABBITMQ_SETUP_TIMEOUT=120s -e OTEL_SERVICE_NAME=rabbitmq-setup \
 		-e OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=test -e OTEL_TRACES_EXPORTER=none $(SETUP_IMAGE) \
 	&& docker network connect $(BROKER_NETWORK) $(DEV_CONTAINER) \
 	&& docker exec -e KIT_RABBITMQ_HOST=rabbitmq -e KIT_RABBITMQ_ADMIN_USER=admin -e KIT_RABBITMQ_ADMIN_PASSWORD=$$admin \

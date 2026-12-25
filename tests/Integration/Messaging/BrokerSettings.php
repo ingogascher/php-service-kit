@@ -15,6 +15,9 @@ use RuntimeException;
 final readonly class BrokerSettings
 {
     public const string SERVICE = 'kit-test';
+    /** The second service of the test registry; it receives the same event. */
+    public const string OTHER_SERVICE = 'kit-statistics';
+
     public const int AMQP_PORT = 5672;
 
     private function __construct(
@@ -40,12 +43,12 @@ final readonly class BrokerSettings
         );
     }
 
-    /** The DSN of kit-test for the transport of the kit. */
-    public function serviceDsn(): string
+    /** The DSN of the service for the transport of the kit. */
+    public function serviceDsn(string $service = self::SERVICE): string
     {
         return sprintf(
             'registry+amqp://%s:%s@%s:%d/%%2f',
-            self::SERVICE,
+            $service,
             rawurlencode($this->servicePassword),
             $this->host,
             self::AMQP_PORT,
@@ -65,17 +68,17 @@ final readonly class BrokerSettings
     }
 
     /**
-     * The queue of kit-test for the event, its dead-letter queue and its wait queues.
+     * The queue of the service for the event, its dead-letter queue and its wait queues.
      *
      * @return list<string>
      */
-    public static function queuesOf(string $event): array
+    public static function queuesOf(string $event, string $service = self::SERVICE): array
     {
         $waits = array_map(
-            static fn (int $attempt): string => Topology::waitQueue(self::SERVICE, $event, $attempt),
+            static fn (int $attempt): string => Topology::waitQueue($service, $event, $attempt),
             range(2, 5),
         );
 
-        return [self::queue($event), self::deadLetterQueue($event), ...$waits];
+        return [Topology::queue($service, $event), Topology::deadLetterQueue($service, $event), ...$waits];
     }
 }
