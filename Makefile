@@ -107,8 +107,9 @@ deps-audit: dev-ensure ## Bekannte Lücken der Abhängigkeiten aus composer.lock
 secrets: dev-ensure ## gitleaks über die ganze Git-Historie
 	$(DEV_EXEC) gitleaks git . --no-banner --redact
 
-# Braucht das Netz. In der CI (GATE_CI) nur Warnung.
-outdated: dev-ensure ## Direkte Abhängigkeiten hinter der neuesten Version (composer outdated)
+# Braucht das Netz. Eine neuere Version zählt erst ab sieben Tagen Alter (policy.cooldown in composer.json, gilt auch für
+# composer update); in der CI (GATE_CI) nur Warnung.
+outdated: dev-ensure ## Direkte Abhängigkeiten hinter der neuesten Version ab sieben Tagen (composer outdated)
 	@$(COMPOSER) outdated --direct --strict --no-interaction \
 		|| { [ "$(GATE_CI)" = 1 ] && echo "Warnung: veraltete Abhängigkeiten (CI)" >&2; }
 

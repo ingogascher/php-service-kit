@@ -50,6 +50,11 @@
         "audit": {
             "abandoned": "report",
             "ignore-unreachable": false
+        },
+        "policy": {
+            "cooldown": {
+                "period": "7 days"
+            }
         }
     }
 }

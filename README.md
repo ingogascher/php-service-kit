@@ -141,7 +141,7 @@ Alles läuft im Dev-Container (`make dev-up` baut ihn, `make dev-down` entfernt 
 
 Die Schritte: `lint` (phpcs PSR-12 + strict_types, hadolint), `typecheck` (phpstan, psalm), `complexity` (phpmd),
 `duplication` (jscpd; neue Kopien rot, angenommene stünden in `jscpd-baseline.json`), `deps-audit`
-(composer audit), `secrets` (gitleaks über die Historie), `outdated` (composer outdated), `test-unit` (phpunit mit
+(composer audit), `secrets` (gitleaks über die Historie), `outdated` (composer outdated, neuere Versionen ab sieben Tagen Alter), `test-unit` (phpunit mit
 Abdeckung), `test-integration` (phpunit gegen ein Wegwerf-RabbitMQ im eigenen Docker-Netz: Topologie und Benutzer
 baut `rabbitmq-setup` aus `go-service-kit` v0.6.0 aus der Test-Registry unter `tests/Integration/Messaging/registry`;
 das Image baut `make rabbitmq-setup-image` nur, wenn es fehlt), `coverage` (Untergrenze in `bin/coverage-by-package`,

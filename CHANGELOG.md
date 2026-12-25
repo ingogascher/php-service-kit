@@ -9,6 +9,7 @@ Events sind im Trace vom Senden bis zum Empfangen zu sehen, wie in `go-service-k
   Event aus einem PHP-Service einen eigenen Trace).
 - Der Span des Empfangs nennt den Sender im Attribut `messaging.sender`, auch bei einem erneuten Versuch (Header `x-sender` in
   der Warte-Queue des Empfängers). `ReceivedEventStamp` hat dafür das neue, optionale Feld `sender`.
+- Gate: `outdated` und `composer update` nehmen eine neuere Version erst ab sieben Tagen Alter (`policy.cooldown`).
 
 ### Umstieg
 
